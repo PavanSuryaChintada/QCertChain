@@ -5,3 +5,11 @@ it("truncateHash keeps short values and trims long ones", () => {
   expect(f.truncateHash("0123456789abcdef")).toBe("0123456789abcdef");
   expect(f.truncateHash("0123456789abcdef0123")).toBe("01234567…ef0123");
 });
+
+it("fmtInt and fmtNum render a dash for missing values", () => {
+  expect(f.fmtInt(null)).toBe("–");
+  expect(f.fmtInt(NaN)).toBe("–");
+  expect(f.fmtInt(1234.6)).toBe("1,235");
+  expect(f.fmtNum(3.14159)).toBe("3.14");
+  expect(f.fmtNum(2, 0)).toBe("2");
+});
