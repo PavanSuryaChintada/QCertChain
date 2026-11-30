@@ -13,3 +13,9 @@ it("fmtInt and fmtNum render a dash for missing values", () => {
   expect(f.fmtNum(3.14159)).toBe("3.14");
   expect(f.fmtNum(2, 0)).toBe("2");
 });
+
+it("fmtPct", () => {
+  expect(f.fmtPct(undefined)).toBe("–");
+  expect(f.fmtPct(12.34)).toBe("12.3%");
+  expect(f.fmtPct(50, 0)).toBe("50%");
+});
