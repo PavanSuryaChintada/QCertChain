@@ -19,3 +19,9 @@ it("fmtPct", () => {
   expect(f.fmtPct(12.34)).toBe("12.3%");
   expect(f.fmtPct(50, 0)).toBe("50%");
 });
+
+it("fmtMs drops decimals as values grow", () => {
+  expect(f.fmtMs(1.234)).toBe("1.23 ms");
+  expect(f.fmtMs(12.34)).toBe("12.3 ms");
+  expect(f.fmtMs(1234)).toBe("1,234 ms");
+});
