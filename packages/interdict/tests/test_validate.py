@@ -15,3 +15,12 @@ def test_duplicate_targets_are_rejected():
 def test_over_budget_is_rejected():
     with pytest.raises(PlanInvalid, match="exceed budget"):
         validate(P, ["a", "b", "c"])
+
+
+def test_unknown_target_is_rejected():
+    with pytest.raises(PlanInvalid, match="not in the problem"):
+        validate(P, ["a", "zz"])
+
+
+def test_valid_plan_returns_killed_domains():
+    assert validate(P, ["a"]) == {"d1", "d3"}
