@@ -10,3 +10,8 @@ P = Problem(("a", "b", "c"), {"d1": frozenset({"a"}), "d2": frozenset({"b"}), "d
 def test_duplicate_targets_are_rejected():
     with pytest.raises(PlanInvalid, match="duplicate"):
         validate(P, ["a", "a"])
+
+
+def test_over_budget_is_rejected():
+    with pytest.raises(PlanInvalid, match="exceed budget"):
+        validate(P, ["a", "b", "c"])
