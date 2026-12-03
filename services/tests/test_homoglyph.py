@@ -8,3 +8,8 @@ def test_cyrillic_lookalikes_fold_to_latin():
 def test_digit_substitutions_share_a_skeleton():
     assert skeleton("paypa1") == skeleton("paypal")
     assert skeleton("amaz0n") == skeleton("amazon")
+
+
+def test_multi_letter_folds():
+    assert skeleton("rnicrosoft") == skeleton("microsoft")
+    assert skeleton("vvhatsapp") == skeleton("whatsapp")
