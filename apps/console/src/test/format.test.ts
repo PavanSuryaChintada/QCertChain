@@ -25,3 +25,10 @@ it("fmtMs drops decimals as values grow", () => {
   expect(f.fmtMs(12.34)).toBe("12.3 ms");
   expect(f.fmtMs(1234)).toBe("1,234 ms");
 });
+
+it("fmtTime and fmtDateTime are UTC and survive bad input", () => {
+  expect(f.fmtTime("2026-12-01T08:09:10Z")).toBe("08:09:10");
+  expect(f.fmtTime("nope")).toBe("--:--:--");
+  expect(f.fmtDateTime("2026-12-01T08:09:10Z")).toBe("2026-12-01 08:09:10Z");
+  expect(f.fmtDateTime("")).toBe("–");
+});
