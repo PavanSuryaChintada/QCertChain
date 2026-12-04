@@ -13,3 +13,7 @@ def test_digit_substitutions_share_a_skeleton():
 def test_multi_letter_folds():
     assert skeleton("rnicrosoft") == skeleton("microsoft")
     assert skeleton("vvhatsapp") == skeleton("whatsapp")
+
+
+def test_fullwidth_letters_normalise():
+    assert skeleton("\uff33\uff22\uff29") == "sbi"
