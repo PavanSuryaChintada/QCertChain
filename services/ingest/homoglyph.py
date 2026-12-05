@@ -1,6 +1,7 @@
 """Confusable skeleton (UTS #39 style, trimmed to what phishing kits use against Latin brand names).
 
 Both the observed name and every brand token are mapped through the same skeleton, then compared.
+Multi-letter folds (rn -> m, vv -> w, cl -> d) run after the single-character table.
 """
 from __future__ import annotations
 
