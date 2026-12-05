@@ -40,3 +40,9 @@ it("fmtDuration picks the unit", () => {
   expect(f.fmtDuration(7200)).toBe("2.0 h");
   expect(f.fmtDuration(172800)).toBe("2.0 days");
 });
+
+it("fmtAgo switches to minutes after two minutes", () => {
+  expect(f.fmtAgo(-1)).toBe("0s");
+  expect(f.fmtAgo(119_000)).toBe("119s");
+  expect(f.fmtAgo(600_000)).toBe("10 min");
+});
