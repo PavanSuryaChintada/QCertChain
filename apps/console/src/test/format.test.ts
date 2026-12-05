@@ -32,3 +32,11 @@ it("fmtTime and fmtDateTime are UTC and survive bad input", () => {
   expect(f.fmtDateTime("2026-12-01T08:09:10Z")).toBe("2026-12-01 08:09:10Z");
   expect(f.fmtDateTime("")).toBe("–");
 });
+
+it("fmtDuration picks the unit", () => {
+  expect(f.fmtDuration(45)).toBe("45 s");
+  expect(f.fmtDuration(-30)).toBe("30 s");
+  expect(f.fmtDuration(90)).toBe("1.5 min");
+  expect(f.fmtDuration(7200)).toBe("2.0 h");
+  expect(f.fmtDuration(172800)).toBe("2.0 days");
+});
