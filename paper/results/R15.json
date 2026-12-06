@@ -1,0 +1,712 @@
+{
+ "id": "R15",
+ "slug": "qaoa_qubits",
+ "section": "V-F Interdiction (the QUBO on a simulator)",
+ "replaces": "Fig. 11 (QAOA results)",
+ "duplicates_table": "",
+ "caption": "The takedown QUBO solved by QAOA in a statevector simulator (p = 3, COBYLA, 1024 shots), 3 synthetic campaigns per size, qubits = infrastructure nodes. (a) Plan value / exhaustive optimum: mean (line) and range over instances (band), warm start (initial state biased toward the greedy plan, ε = 0.25) against the standard uniform start. (b) Wall time (log scale) with CP-SAT and greedy on the same instances. Warm start: mean ratio 0.986, worst 0.860; standard start: mean 0.968, worst 0.800. Takedown-set selection is formulated as a QUBO. It runs on OR-Tools CP-SAT in production; the same formulation runs on QAOA. Quantum is not in the critical path.",
+ "files": [
+  "R15_qaoa_qubits.pdf",
+  "R15_qaoa_qubits.png"
+ ],
+ "rows": [
+  {
+   "qubits": 4,
+   "seed": 1,
+   "start": "warm",
+   "ratio": 0.8598130841121495,
+   "ms": 3193.9930000226013
+  },
+  {
+   "qubits": 4,
+   "seed": 1,
+   "start": "standard",
+   "ratio": 1.0,
+   "ms": 1588.9488000248093
+  },
+  {
+   "qubits": 4,
+   "seed": 2,
+   "start": "warm",
+   "ratio": 1.0,
+   "ms": 2744.9607999878936
+  },
+  {
+   "qubits": 4,
+   "seed": 2,
+   "start": "standard",
+   "ratio": 1.0,
+   "ms": 1141.01859999937
+  },
+  {
+   "qubits": 4,
+   "seed": 3,
+   "start": "warm",
+   "ratio": 1.0,
+   "ms": 1846.3135000201873
+  },
+  {
+   "qubits": 4,
+   "seed": 3,
+   "start": "standard",
+   "ratio": 1.0,
+   "ms": 1966.7884999944363
+  },
+  {
+   "qubits": 6,
+   "seed": 1,
+   "start": "warm",
+   "ratio": 1.0,
+   "ms": 1564.2679000156932
+  },
+  {
+   "qubits": 6,
+   "seed": 1,
+   "start": "standard",
+   "ratio": 1.0,
+   "ms": 2606.398799980525
+  },
+  {
+   "qubits": 6,
+   "seed": 2,
+   "start": "warm",
+   "ratio": 1.0,
+   "ms": 1795.6766999850515
+  },
+  {
+   "qubits": 6,
+   "seed": 2,
+   "start": "standard",
+   "ratio": 1.0,
+   "ms": 1580.4929999867454
+  },
+  {
+   "qubits": 6,
+   "seed": 3,
+   "start": "warm",
+   "ratio": 1.0,
+   "ms": 1566.0429999988992
+  },
+  {
+   "qubits": 6,
+   "seed": 3,
+   "start": "standard",
+   "ratio": 1.0,
+   "ms": 1529.2465999955311
+  },
+  {
+   "qubits": 8,
+   "seed": 1,
+   "start": "warm",
+   "ratio": 0.9016393442622951,
+   "ms": 2749.680500011891
+  },
+  {
+   "qubits": 8,
+   "seed": 1,
+   "start": "standard",
+   "ratio": 0.9016393442622951,
+   "ms": 1336.9772000005469
+  },
+  {
+   "qubits": 8,
+   "seed": 2,
+   "start": "warm",
+   "ratio": 1.0,
+   "ms": 1600.1131000230089
+  },
+  {
+   "qubits": 8,
+   "seed": 2,
+   "start": "standard",
+   "ratio": 1.0,
+   "ms": 1870.81710001803
+  },
+  {
+   "qubits": 8,
+   "seed": 3,
+   "start": "warm",
+   "ratio": 1.0,
+   "ms": 2595.3825999749824
+  },
+  {
+   "qubits": 8,
+   "seed": 3,
+   "start": "standard",
+   "ratio": 1.0,
+   "ms": 13192.453700001352
+  },
+  {
+   "qubits": 10,
+   "seed": 1,
+   "start": "warm",
+   "ratio": 1.0,
+   "ms": 68222.14789999998
+  },
+  {
+   "qubits": 10,
+   "seed": 1,
+   "start": "standard",
+   "ratio": 1.0,
+   "ms": 5100.618700002087
+  },
+  {
+   "qubits": 10,
+   "seed": 2,
+   "start": "warm",
+   "ratio": 1.0,
+   "ms": 3812.5006000045687
+  },
+  {
+   "qubits": 10,
+   "seed": 2,
+   "start": "standard",
+   "ratio": 1.0,
+   "ms": 2419.189500011271
+  },
+  {
+   "qubits": 10,
+   "seed": 3,
+   "start": "warm",
+   "ratio": 1.0,
+   "ms": 3654.3030999891926
+  },
+  {
+   "qubits": 10,
+   "seed": 3,
+   "start": "standard",
+   "ratio": 1.0,
+   "ms": 2612.985799991293
+  },
+  {
+   "qubits": 12,
+   "seed": 1,
+   "start": "warm",
+   "ratio": 0.9844961240310077,
+   "ms": 8739.710300025763
+  },
+  {
+   "qubits": 12,
+   "seed": 1,
+   "start": "standard",
+   "ratio": 0.9573643410852714,
+   "ms": 7713.470299990149
+  },
+  {
+   "qubits": 12,
+   "seed": 2,
+   "start": "warm",
+   "ratio": 1.0,
+   "ms": 5533.3083999867085
+  },
+  {
+   "qubits": 12,
+   "seed": 2,
+   "start": "standard",
+   "ratio": 0.861003861003861,
+   "ms": 6647.743099980289
+  },
+  {
+   "qubits": 12,
+   "seed": 3,
+   "start": "warm",
+   "ratio": 1.0,
+   "ms": 9956.375299982028
+  },
+  {
+   "qubits": 12,
+   "seed": 3,
+   "start": "standard",
+   "ratio": 1.0,
+   "ms": 3165.9386999963317
+  },
+  {
+   "qubits": 14,
+   "seed": 1,
+   "start": "warm",
+   "ratio": 0.9820143884892086,
+   "ms": 8551.700800016988
+  },
+  {
+   "qubits": 14,
+   "seed": 1,
+   "start": "standard",
+   "ratio": 0.960431654676259,
+   "ms": 13668.467299983604
+  },
+  {
+   "qubits": 14,
+   "seed": 2,
+   "start": "warm",
+   "ratio": 1.0,
+   "ms": 17535.985299997265
+  },
+  {
+   "qubits": 14,
+   "seed": 2,
+   "start": "standard",
+   "ratio": 1.0,
+   "ms": 12181.578199990327
+  },
+  {
+   "qubits": 14,
+   "seed": 3,
+   "start": "warm",
+   "ratio": 0.9864406779661017,
+   "ms": 12679.116499988595
+  },
+  {
+   "qubits": 14,
+   "seed": 3,
+   "start": "standard",
+   "ratio": 1.0,
+   "ms": 6571.8557999935
+  },
+  {
+   "qubits": 16,
+   "seed": 1,
+   "start": "warm",
+   "ratio": 0.9971830985915493,
+   "ms": 27643.80729998811
+  },
+  {
+   "qubits": 16,
+   "seed": 1,
+   "start": "standard",
+   "ratio": 1.0,
+   "ms": 10550.812100002076
+  },
+  {
+   "qubits": 16,
+   "seed": 2,
+   "start": "warm",
+   "ratio": 1.0,
+   "ms": 15274.285199993756
+  },
+  {
+   "qubits": 16,
+   "seed": 2,
+   "start": "standard",
+   "ratio": 0.9554317548746518,
+   "ms": 9674.291399976937
+  },
+  {
+   "qubits": 16,
+   "seed": 3,
+   "start": "warm",
+   "ratio": 1.0,
+   "ms": 12039.564099977724
+  },
+  {
+   "qubits": 16,
+   "seed": 3,
+   "start": "standard",
+   "ratio": 0.9352941176470588,
+   "ms": 12431.83020001743
+  },
+  {
+   "qubits": 18,
+   "seed": 1,
+   "start": "warm",
+   "ratio": 0.9218009478672986,
+   "ms": 53705.56740000029
+  },
+  {
+   "qubits": 18,
+   "seed": 1,
+   "start": "standard",
+   "ratio": 1.0,
+   "ms": 41198.98679998005
+  },
+  {
+   "qubits": 18,
+   "seed": 2,
+   "start": "warm",
+   "ratio": 1.0,
+   "ms": 55849.393900018185
+  },
+  {
+   "qubits": 18,
+   "seed": 2,
+   "start": "standard",
+   "ratio": 1.0,
+   "ms": 34953.6941999977
+  },
+  {
+   "qubits": 18,
+   "seed": 3,
+   "start": "warm",
+   "ratio": 1.0,
+   "ms": 35934.92699999479
+  },
+  {
+   "qubits": 18,
+   "seed": 3,
+   "start": "standard",
+   "ratio": 0.9186602870813397,
+   "ms": 39818.28969999333
+  },
+  {
+   "qubits": 20,
+   "seed": 1,
+   "start": "warm",
+   "ratio": 1.0,
+   "ms": 170999.10620000446
+  },
+  {
+   "qubits": 20,
+   "seed": 1,
+   "start": "standard",
+   "ratio": 0.8463302752293578,
+   "ms": 112212.70170001662
+  },
+  {
+   "qubits": 20,
+   "seed": 2,
+   "start": "warm",
+   "ratio": 1.0,
+   "ms": 113581.73539998825
+  },
+  {
+   "qubits": 20,
+   "seed": 2,
+   "start": "standard",
+   "ratio": 1.0,
+   "ms": 135387.2440000123
+  },
+  {
+   "qubits": 20,
+   "seed": 3,
+   "start": "warm",
+   "ratio": 1.0,
+   "ms": 144374.35910000931
+  },
+  {
+   "qubits": 20,
+   "seed": 3,
+   "start": "standard",
+   "ratio": 0.8,
+   "ms": 125739.96619999525
+  }
+ ],
+ "reference": [
+  {
+   "qubits": 4,
+   "seed": 1,
+   "k": 2,
+   "optimum": 107.0,
+   "greedy_ratio": 1.0,
+   "greedy_ms": 0.09389998740516603,
+   "cpsat_ratio": 1.0,
+   "cpsat_ms": 280.1510999852326
+  },
+  {
+   "qubits": 4,
+   "seed": 2,
+   "k": 2,
+   "optimum": 101.0,
+   "greedy_ratio": 1.0,
+   "greedy_ms": 0.11659998563118279,
+   "cpsat_ratio": 1.0,
+   "cpsat_ms": 14.845099998638034
+  },
+  {
+   "qubits": 4,
+   "seed": 3,
+   "k": 2,
+   "optimum": 102.0,
+   "greedy_ratio": 1.0,
+   "greedy_ms": 0.21749999723397195,
+   "cpsat_ratio": 1.0,
+   "cpsat_ms": 28.55820002150722
+  },
+  {
+   "qubits": 6,
+   "seed": 1,
+   "k": 2,
+   "optimum": 121.0,
+   "greedy_ratio": 1.0,
+   "greedy_ms": 0.2758000046014786,
+   "cpsat_ratio": 1.0,
+   "cpsat_ms": 47.966199985239655
+  },
+  {
+   "qubits": 6,
+   "seed": 2,
+   "k": 2,
+   "optimum": 122.0,
+   "greedy_ratio": 1.0,
+   "greedy_ms": 0.33370000892318785,
+   "cpsat_ratio": 1.0,
+   "cpsat_ms": 71.34680001763627
+  },
+  {
+   "qubits": 6,
+   "seed": 3,
+   "k": 2,
+   "optimum": 141.0,
+   "greedy_ratio": 1.0,
+   "greedy_ms": 0.13160001253709197,
+   "cpsat_ratio": 1.0,
+   "cpsat_ms": 27.48540000175126
+  },
+  {
+   "qubits": 8,
+   "seed": 1,
+   "k": 2,
+   "optimum": 183.0,
+   "greedy_ratio": 1.0,
+   "greedy_ms": 0.169299979461357,
+   "cpsat_ratio": 1.0,
+   "cpsat_ms": 34.82540001277812
+  },
+  {
+   "qubits": 8,
+   "seed": 2,
+   "k": 2,
+   "optimum": 173.0,
+   "greedy_ratio": 1.0,
+   "greedy_ms": 0.2027000009547919,
+   "cpsat_ratio": 1.0,
+   "cpsat_ms": 21.374600008130074
+  },
+  {
+   "qubits": 8,
+   "seed": 3,
+   "k": 2,
+   "optimum": 176.0,
+   "greedy_ratio": 1.0,
+   "greedy_ms": 0.1984999980777502,
+   "cpsat_ratio": 1.0,
+   "cpsat_ms": 35.42770000058226
+  },
+  {
+   "qubits": 10,
+   "seed": 1,
+   "k": 2,
+   "optimum": 198.0,
+   "greedy_ratio": 1.0,
+   "greedy_ms": 0.42749999556690454,
+   "cpsat_ratio": 1.0,
+   "cpsat_ms": 1609.219000005396
+  },
+  {
+   "qubits": 10,
+   "seed": 2,
+   "k": 2,
+   "optimum": 196.0,
+   "greedy_ratio": 1.0,
+   "greedy_ms": 0.8021999965421855,
+   "cpsat_ratio": 1.0,
+   "cpsat_ms": 892.6597999816295
+  },
+  {
+   "qubits": 10,
+   "seed": 3,
+   "k": 2,
+   "optimum": 221.0,
+   "greedy_ratio": 1.0,
+   "greedy_ms": 0.5227999936323613,
+   "cpsat_ratio": 1.0,
+   "cpsat_ms": 60.931700019864365
+  },
+  {
+   "qubits": 12,
+   "seed": 1,
+   "k": 3,
+   "optimum": 258.0,
+   "greedy_ratio": 1.0,
+   "greedy_ms": 0.2793000021483749,
+   "cpsat_ratio": 1.0,
+   "cpsat_ms": 41.75119998399168
+  },
+  {
+   "qubits": 12,
+   "seed": 2,
+   "k": 3,
+   "optimum": 259.0,
+   "greedy_ratio": 1.0,
+   "greedy_ms": 0.29739999445155263,
+   "cpsat_ratio": 1.0,
+   "cpsat_ms": 164.95210002176464
+  },
+  {
+   "qubits": 12,
+   "seed": 3,
+   "k": 3,
+   "optimum": 260.0,
+   "greedy_ratio": 1.0,
+   "greedy_ms": 0.35409998963586986,
+   "cpsat_ratio": 1.0,
+   "cpsat_ms": 45.644500001799315
+  },
+  {
+   "qubits": 14,
+   "seed": 1,
+   "k": 3,
+   "optimum": 278.0,
+   "greedy_ratio": 1.0,
+   "greedy_ms": 0.41119998786598444,
+   "cpsat_ratio": 1.0,
+   "cpsat_ms": 49.17769998428412
+  },
+  {
+   "qubits": 14,
+   "seed": 2,
+   "k": 3,
+   "optimum": 279.0,
+   "greedy_ratio": 1.0,
+   "greedy_ms": 0.7507000118494034,
+   "cpsat_ratio": 1.0,
+   "cpsat_ms": 75.17990001360886
+  },
+  {
+   "qubits": 14,
+   "seed": 3,
+   "k": 3,
+   "optimum": 295.0,
+   "greedy_ratio": 1.0,
+   "greedy_ms": 0.3412999794818461,
+   "cpsat_ratio": 1.0,
+   "cpsat_ms": 48.29470001277514
+  },
+  {
+   "qubits": 16,
+   "seed": 1,
+   "k": 4,
+   "optimum": 355.0,
+   "greedy_ratio": 1.0,
+   "greedy_ms": 31.73290000995621,
+   "cpsat_ratio": 1.0,
+   "cpsat_ms": 120.01270000473596
+  },
+  {
+   "qubits": 16,
+   "seed": 2,
+   "k": 4,
+   "optimum": 359.0,
+   "greedy_ratio": 1.0,
+   "greedy_ms": 0.5338999908417463,
+   "cpsat_ratio": 1.0,
+   "cpsat_ms": 53.0492999823764
+  },
+  {
+   "qubits": 16,
+   "seed": 3,
+   "k": 4,
+   "optimum": 340.0,
+   "greedy_ratio": 1.0,
+   "greedy_ms": 0.5006999999750406,
+   "cpsat_ratio": 1.0,
+   "cpsat_ms": 67.69910000730306
+  },
+  {
+   "qubits": 18,
+   "seed": 1,
+   "k": 4,
+   "optimum": 422.0,
+   "greedy_ratio": 1.0,
+   "greedy_ms": 0.5623000033665448,
+   "cpsat_ratio": 1.0,
+   "cpsat_ms": 81.4505000016652
+  },
+  {
+   "qubits": 18,
+   "seed": 2,
+   "k": 4,
+   "optimum": 360.0,
+   "greedy_ratio": 1.0,
+   "greedy_ms": 0.6311000033747405,
+   "cpsat_ratio": 1.0,
+   "cpsat_ms": 82.52870000433177
+  },
+  {
+   "qubits": 18,
+   "seed": 3,
+   "k": 4,
+   "optimum": 418.0,
+   "greedy_ratio": 1.0,
+   "greedy_ms": 0.6456999981310219,
+   "cpsat_ratio": 1.0,
+   "cpsat_ms": 95.428600005107
+  },
+  {
+   "qubits": 20,
+   "seed": 1,
+   "k": 5,
+   "optimum": 436.0,
+   "greedy_ratio": 1.0,
+   "greedy_ms": 1.8663000082597136,
+   "cpsat_ratio": 1.0,
+   "cpsat_ms": 80.0646000134293
+  },
+  {
+   "qubits": 20,
+   "seed": 2,
+   "k": 5,
+   "optimum": 447.0,
+   "greedy_ratio": 1.0,
+   "greedy_ms": 1.6104000096675009,
+   "cpsat_ratio": 1.0,
+   "cpsat_ms": 67.85960000706837
+  },
+  {
+   "qubits": 20,
+   "seed": 3,
+   "k": 5,
+   "optimum": 440.0,
+   "greedy_ratio": 1.0,
+   "greedy_ms": 1.5067000058479607,
+   "cpsat_ratio": 1.0,
+   "cpsat_ms": 93.63210000446998
+  }
+ ],
+ "settings": {
+  "p_depth": 3,
+  "maxiter": 150,
+  "shots": 1024,
+  "warm_eps": 0.25,
+  "standard_eps": 0.5,
+  "optimiser": "COBYLA",
+  "simulator": "Aer statevector",
+  "timeout_s": 900.0
+ },
+ "p_depth": 3,
+ "shots": 1024,
+ "warm_eps": 0.25,
+ "n_seeds": 3,
+ "warm_mean": 0.9864217653822078,
+ "warm_min": 0.8598130841121495,
+ "std_mean": 0.9680057642911146,
+ "std_min": 0.8,
+ "failures": 0,
+ "greedy_opt": 27,
+ "n_inst": 27,
+ "warm_below": 7,
+ "std_below": 9,
+ "failures_note": "",
+ "q_min": 4,
+ "q_max": 20,
+ "qaoa_ms_max_s": 144.37435910000931,
+ "cpsat_ms_at_max": 80.0646000134293,
+ "n": {
+  "sizes": [
+   4,
+   6,
+   8,
+   10,
+   12,
+   14,
+   16,
+   18,
+   20
+  ],
+  "instances_per_size": 3,
+  "runs": 54
+ },
+ "sources": [
+  "paper/runs/qaoa_qubits.py (interdict solve_qaoa in-process, Qiskit Aer statevector; solve_bruteforce for the optimum), cached in paper/results/runs/qaoa_qubits.json"
+ ],
+ "measured_at": "2026-12-05T07:26:29.150180+00:00",
+ "generated_at": "2026-12-06T06:04:40.895633+00:00"
+}

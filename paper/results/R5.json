@@ -1,0 +1,85 @@
+{
+ "id": "R5",
+ "slug": "operator_coverage",
+ "section": "V-A Certificate Transparency capture",
+ "replaces": "Fig. 7 (coverage per operator)",
+ "duplicates_table": "Table VI (keep one)",
+ "caption": "Share of the 1,356-minute capture window in which each CT log operator delivered at least one message to our self-hosted aggregator. Bars: whole window; diamonds: the 1,185 minutes outside the 5 recorder gaps (171 min). Numbers at right: messages received. All operators together: 85.77% of minutes. Geomys is the weakest feed at 39.16% (44.81% outside gaps).",
+ "files": [
+  "R5_operator_coverage.pdf",
+  "R5_operator_coverage.png"
+ ],
+ "operators": {
+  "Google": {
+   "pct": 82.74,
+   "pct_outside_gaps": 94.68,
+   "messages": 49952,
+   "logs": 8
+  },
+  "TrustAsia": {
+   "pct": 82.15,
+   "pct_outside_gaps": 94.01,
+   "messages": 32419,
+   "logs": 4
+  },
+  "DigiCert": {
+   "pct": 81.64,
+   "pct_outside_gaps": 93.42,
+   "messages": 27462,
+   "logs": 4
+  },
+  "Sectigo": {
+   "pct": 81.49,
+   "pct_outside_gaps": 93.25,
+   "messages": 26765,
+   "logs": 6
+  },
+  "Cloudflare": {
+   "pct": 78.76,
+   "pct_outside_gaps": 90.13,
+   "messages": 13253,
+   "logs": 2
+  },
+  "Let's Encrypt": {
+   "pct": 78.02,
+   "pct_outside_gaps": 89.28,
+   "messages": 48360,
+   "logs": 4
+  },
+  "IPng Networks": {
+   "pct": 76.99,
+   "pct_outside_gaps": 88.1,
+   "messages": 39405,
+   "logs": 7
+  },
+  "Geomys": {
+   "pct": 39.16,
+   "pct_outside_gaps": 44.81,
+   "messages": 9405,
+   "logs": 9
+  },
+  "Other": {
+   "pct": 25.81,
+   "pct_outside_gaps": 29.54,
+   "messages": 650,
+   "logs": 4
+  }
+ },
+ "all_operators_pct": 85.77,
+ "minutes_in_window": 1356,
+ "minutes_inside_gaps": 171,
+ "minutes_outside_gaps": 1185,
+ "n_gaps": 5,
+ "geomys_pct": 39.16,
+ "geomys_outside": 44.81,
+ "n": {
+  "minutes": 1356,
+  "operators": 9,
+  "messages": 247671
+ },
+ "sources": [
+  "reports/metrics.json: ct_capture.coverage, ct_capture.gap (scripts/evaluate.py)"
+ ],
+ "measured_at": "2026-10-08T17:54:32Z",
+ "generated_at": "2026-12-06T06:03:17.349243+00:00"
+}
