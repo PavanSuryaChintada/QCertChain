@@ -28,9 +28,9 @@ async def capture(url: str, minutes: float, out: str) -> int:
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--minutes", type=float, default=30)
-    ap.add_argument("--out", default="data/capture.jsonl")
-    ap.add_argument("--url", default=SETTINGS.certstream_url)
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--minutes", type=float, default=30, help="how long to record (default 30)")
+    ap.add_argument("--out", default="data/capture.jsonl", help="JSONL file, appended to")
+    ap.add_argument("--url", default=SETTINGS.certstream_url, help="certstream websocket URL")
     a = ap.parse_args()
     print("captured", asyncio.run(capture(a.url, a.minutes, a.out)))
