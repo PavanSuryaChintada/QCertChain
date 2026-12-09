@@ -1,0 +1,144 @@
+{
+ "id": "R12",
+ "slug": "solvers_by_k",
+ "section": "V-F Interdiction",
+ "replaces": "Fig. 10 (solver comparison)",
+ "duplicates_table": "Table IV (keep one)",
+ "caption": "Takedown-set selection on a seeded synthetic campaign of 400 domains with 19 targetable infrastructure nodes, budget k = 2 to 5, median of 3 runs. (a) Domains taken down: all four solvers reach the same plan at every k (342 at k = 2, all 400 from k = 3); markers are offset so each is visible. (b) Median solve time (log scale). QAOA runs on a 12-qubit reduced problem in a simulator, warm-started from the greedy plan. Takedown-set selection is formulated as a QUBO. It runs on OR-Tools CP-SAT in production; the same formulation runs on QAOA. Quantum is not in the critical path.",
+ "files": [
+  "R12_solvers_by_k.pdf",
+  "R12_solvers_by_k.png"
+ ],
+ "coverage": {
+  "2": {
+   "cpsat": 342,
+   "greedy": 342,
+   "annealing": 342,
+   "qaoa": 342
+  },
+  "3": {
+   "cpsat": 400,
+   "greedy": 400,
+   "annealing": 400,
+   "qaoa": 400
+  },
+  "4": {
+   "cpsat": 400,
+   "greedy": 400,
+   "annealing": 400,
+   "qaoa": 400
+  },
+  "5": {
+   "cpsat": 400,
+   "greedy": 400,
+   "annealing": 400,
+   "qaoa": 400
+  }
+ },
+ "coverage_pct": {
+  "2": {
+   "cpsat": 85.5,
+   "greedy": 85.5,
+   "annealing": 85.5,
+   "qaoa": 85.5
+  },
+  "3": {
+   "cpsat": 100.0,
+   "greedy": 100.0,
+   "annealing": 100.0,
+   "qaoa": 100.0
+  },
+  "4": {
+   "cpsat": 100.0,
+   "greedy": 100.0,
+   "annealing": 100.0,
+   "qaoa": 100.0
+  },
+  "5": {
+   "cpsat": 100.0,
+   "greedy": 100.0,
+   "annealing": 100.0,
+   "qaoa": 100.0
+  }
+ },
+ "solve_ms": {
+  "2": {
+   "cpsat": 228,
+   "greedy": 1,
+   "annealing": 310,
+   "qaoa": 7615
+  },
+  "3": {
+   "cpsat": 162,
+   "greedy": 6,
+   "annealing": 285,
+   "qaoa": 8747
+  },
+  "4": {
+   "cpsat": 87,
+   "greedy": 1,
+   "annealing": 164,
+   "qaoa": 6381
+  },
+  "5": {
+   "cpsat": 58,
+   "greedy": 1,
+   "annealing": 191,
+   "qaoa": 6069
+  }
+ },
+ "valid_runs": {
+  "2": {
+   "cpsat": "3/3",
+   "greedy": "3/3",
+   "annealing": "3/3",
+   "qaoa": "3/3"
+  },
+  "3": {
+   "cpsat": "3/3",
+   "greedy": "3/3",
+   "annealing": "3/3",
+   "qaoa": "3/3"
+  },
+  "4": {
+   "cpsat": "3/3",
+   "greedy": "3/3",
+   "annealing": "3/3",
+   "qaoa": "3/3"
+  },
+  "5": {
+   "cpsat": "3/3",
+   "greedy": "3/3",
+   "annealing": "3/3",
+   "qaoa": "3/3"
+  }
+ },
+ "domains": 400,
+ "nodes": 19,
+ "reps": 3,
+ "k2_cov": 342,
+ "k2_pct": 85.5,
+ "k3_ms": {
+  "cpsat": 162,
+  "greedy": 6,
+  "annealing": 285,
+  "qaoa": 8747
+ },
+ "qubits": 12,
+ "n": {
+  "domains": 400,
+  "nodes": 19,
+  "repetitions_per_k": 3,
+  "k": [
+   2,
+   3,
+   4,
+   5
+  ]
+ },
+ "sources": [
+  "reports/metrics.json: interdiction (interdict.benchmark, 3 repetitions per k, in a standalone process, seeded campaign (synthetic, source=seed))"
+ ],
+ "measured_at": "2026-10-06T18:50:32.163388+00:00",
+ "generated_at": "2026-12-06T06:04:13.884469+00:00"
+}

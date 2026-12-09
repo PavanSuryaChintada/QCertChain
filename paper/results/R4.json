@@ -1,0 +1,33 @@
+{
+ "id": "R4",
+ "slug": "ct_volume",
+ "section": "V-A Certificate Transparency capture",
+ "replaces": "",
+ "duplicates_table": "",
+ "caption": "Unique new domain names per minute on the live CT stream over the 22.6 h capture (8,018,681 names, counted at first sighting). Shaded: the 5 recorder gaps. Median 6,365 names per minute (complete minutes), 381,900 per hour. The first hour is inflated because every name is new to an empty store; after the last gap the recorded rate stays under 142 names per minute until the capture ends.",
+ "files": [
+  "R4_ct_volume.pdf",
+  "R4_ct_volume.png"
+ ],
+ "per_minute_counts": 1187,
+ "median_per_min": 6365,
+ "per_hour_median": 381900,
+ "n_names": 8018681,
+ "hours": 22.579823055532245,
+ "n_gaps": 5,
+ "tail_from": "04:14",
+ "tail_max": 142,
+ "tail_minutes": 51,
+ "start": "2026-10-07 06:30",
+ "end": "2026-10-08 05:05",
+ "n": {
+  "names": 8018681,
+  "minutes_with_data": 1187
+ },
+ "sources": [
+  "data/replay/ct_live.sqlite: ct_first_seen (paper/runs/ct_stream.py, cached in paper/results/runs/ct_stream.json)",
+  "reports/metrics.json: ct_capture.gap.gaps"
+ ],
+ "measured_at": "2026-10-08T05:05:23.873000+00:00",
+ "generated_at": "2026-12-06T06:03:12.946867+00:00"
+}

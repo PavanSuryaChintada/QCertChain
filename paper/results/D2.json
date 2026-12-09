@@ -1,0 +1,43 @@
+{
+ "id": "D2",
+ "slug": "confirmation_gate",
+ "section": "IV-B Confirmation",
+ "replaces": "Fig. 2 (confirmation flow)",
+ "duplicates_table": "",
+ "caption": "The confirmation gate as implemented in services/enrich/confirm.py. Signals and their strengths are read from the source; the two credential-exfiltration signals take the strength set by the S3 gate (exfil: strong, JavaScript POST: moderate). A domain is confirmed only with at least two independent strong signals (different detectors and disjoint artifacts, rule S3b); the database enforces the same rule.",
+ "files": [
+  "D2_confirmation_gate.pdf",
+  "D2_confirmation_gate.png"
+ ],
+ "strong": [
+  "credential_post_foreign_origin",
+  "kit_dom_hash_match",
+  "favicon_brand_match",
+  "credential_exfil_endpoint"
+ ],
+ "moderate": [
+  "title_impersonates_brand",
+  "obfuscated_js",
+  "password_field_present",
+  "credential_post_foreign_origin_js"
+ ],
+ "weak": [
+  "recently_registered",
+  "issuer_is_free_ca"
+ ],
+ "rule": "confirmed iff at least two independent strong signals (S3b); dismissed iff no strong and no moderate signal; otherwise candidate",
+ "exfil": "strong",
+ "js_post": "moderate",
+ "n_strong": 4,
+ "n_moderate": 4,
+ "n_weak": 2,
+ "n": {
+  "signals": 10
+ },
+ "sources": [
+  "services/enrich/confirm.py (signal names and strengths parsed from the source)",
+  "reports/metrics.json: confirmation.signal_strengths (S3 gate)"
+ ],
+ "measured_at": "2026-10-08T02:10:33.190158+00:00",
+ "generated_at": "2026-12-06T06:05:07.256627+00:00"
+}

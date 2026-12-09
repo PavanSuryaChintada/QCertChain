@@ -1,0 +1,123 @@
+{
+ "id": "R2",
+ "slug": "roc_baselines",
+ "section": "II Related work / V-B Triage performance",
+ "replaces": "Fig. 2 (classifier comparison)",
+ "duplicates_table": "",
+ "caption": "ROC curves on a temporal split (train before 2026-08-29, test after: 2,767 phishing domains, 60,000 legitimate), false-positive rate on a log scale. Seven classifiers of the kind used in prior work (character n-grams or lexical features); AUC in brackets. The best reaches AUC 0.895 (LR, char n-grams). Dashed: our deployed rules, which only look for 40 brands, so their ROC on general phishing is low by design (AUC 0.567). Dotted: chance.",
+ "files": [
+  "R2_roc_baselines.pdf",
+  "R2_roc_baselines.png"
+ ],
+ "auc": {
+  "LR (char n-grams)": 0.8946849114564511,
+  "LR (12 lexical features)": 0.7869433321286592,
+  "Random forest": 0.8350457685820984,
+  "Gradient boosting": 0.8599484309119383,
+  "Linear SVM (char n-grams)": 0.888809191663655,
+  "Naive Bayes (char n-grams)": 0.8684209131429949,
+  "MLP (12 lexical features)": 0.853213197205156,
+  "Rules triage (deployed)": 0.5665618660402361
+ },
+ "best": "LR, char n-grams",
+ "best_auc": 0.8946849114564511,
+ "rules_auc": 0.5665618660402361,
+ "best_tpr_at_1e3_pct": 41.344416335381275,
+ "best_fpr_at_08_pct": 17.585,
+ "test_targets_ours": 0,
+ "other_pct": 62.558727864112754,
+ "top_targets": "Allegro, Amazon.com, Microsoft",
+ "auc_list": "LR, char n-grams 0.895; LR, lexical 0.787; Random forest 0.835; Gradient boosting 0.860; Linear SVM, char n-grams 0.889; Naive Bayes, char n-grams 0.868; MLP, lexical 0.853; Rules (deployed, 40 brands) 0.567",
+ "fpr_at_tpr": {
+  "LR (char n-grams)": {
+   "0.5": 0.0046,
+   "0.8": 0.17585,
+   "0.9": 0.42035
+  },
+  "LR (12 lexical features)": {
+   "0.5": 0.061116666666666666,
+   "0.8": 0.47331666666666666,
+   "0.9": 0.6987333333333333
+  },
+  "Random forest": {
+   "0.5": 0.03693333333333333,
+   "0.8": 0.37283333333333335,
+   "0.9": 0.5082333333333333
+  },
+  "Gradient boosting": {
+   "0.5": 0.023033333333333333,
+   "0.8": 0.32503333333333334,
+   "0.9": 0.47276666666666667
+  },
+  "Linear SVM (char n-grams)": {
+   "0.5": 0.004483333333333333,
+   "0.8": 0.17761666666666667,
+   "0.9": 0.44126666666666664
+  },
+  "Naive Bayes (char n-grams)": {
+   "0.5": 0.02155,
+   "0.8": 0.23088333333333333,
+   "0.9": 0.47523333333333334
+  },
+  "MLP (12 lexical features)": {
+   "0.5": 0.02575,
+   "0.8": 0.32965,
+   "0.9": 0.48868333333333336
+  },
+  "Rules triage (deployed)": {
+   "0.5": 1.0,
+   "0.8": 1.0,
+   "0.9": 1.0
+  }
+ },
+ "timing": {
+  "LR (char n-grams)": {
+   "fit_s": 15.87,
+   "predict_us_per_name": 0.75
+  },
+  "LR (12 lexical features)": {
+   "fit_s": 0.86,
+   "predict_us_per_name": 1.1
+  },
+  "Random forest": {
+   "fit_s": 80.06,
+   "predict_us_per_name": 72.7
+  },
+  "Gradient boosting": {
+   "fit_s": 12.67,
+   "predict_us_per_name": 10.46
+  },
+  "Linear SVM (char n-grams)": {
+   "fit_s": 11.36,
+   "predict_us_per_name": 0.53
+  },
+  "Naive Bayes (char n-grams)": {
+   "fit_s": 0.41,
+   "predict_us_per_name": 3.05
+  },
+  "MLP (12 lexical features)": {
+   "fit_s": 88.1,
+   "predict_us_per_name": 1.66
+  },
+  "Rules triage (deployed)": {
+   "fit_s": 0.0,
+   "predict_us_per_name": 239.66
+  }
+ },
+ "cutoff_date": "2026-08-29",
+ "n_test_pos": 2767,
+ "n_test_neg": 60000,
+ "n": {
+  "train_pos": 5617,
+  "train_neg": 140000,
+  "train_hard": 292,
+  "test_pos": 2767,
+  "test_neg": 60000
+ },
+ "sources": [
+  "paper/runs/baselines.py (scikit-learn, seed 7; split as services/ml/train_triage.py), cached in paper/results/runs/baselines.json",
+  "data/ml/positives.csv, negatives.txt, hard_negatives.txt"
+ ],
+ "measured_at": "2026-12-05T06:47:48.792735+00:00",
+ "generated_at": "2026-12-06T06:03:03.794510+00:00"
+}

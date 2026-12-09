@@ -1,0 +1,62 @@
+{
+ "id": "D4",
+ "slug": "merkle_bundle",
+ "section": "IV-D Evidence and ledger",
+ "replaces": "Fig. 4 (evidence chain)",
+ "duplicates_table": "",
+ "caption": "An evidence bundle built by packages/evidence from a fictitious artifact set for the drill brand (QCert Bank, .example domains). Leaves are SHA-256(0x00 ‖ name ‖ 0x00 ‖ SHA-256(content)), sorted by name; inner nodes SHA-256(0x01 ‖ left ‖ right); an odd node is promoted. Hashes are the real values, truncated to 8 hex digits. The root is signed with Ed25519 and only the root is anchored on the ledger. Flipping one byte of dom.html changes its leaf and the root, and verification names that file.",
+ "files": [
+  "D4_merkle_bundle.pdf",
+  "D4_merkle_bundle.png"
+ ],
+ "root": "f84f5c4a34757c7b593ba64d21eb76463d1f6acb717c1fadf2d800999fbc1763",
+ "root_short": "f84f5c4a",
+ "signature": "71ff2d10c156bb66006dbda6156d808cb5a2db1c99b06c02595b8b03ebbcf7e72e076523ee58b92216823ed3959a4325b29081b318914d77afcb8f3c182b8003",
+ "collector_pk": "ed25519:47dabfa6d8d8dda24883a020d78694d5b9b8ada790cf921fe1091847d624992b",
+ "artifacts": {
+  "certificate.pem": "2d0efcbb1d6ec1c74277bd0558c8aae7b27230ef52a0fc0f095074cdb7d63535",
+  "dom.html": "05e44756abcecd3459d7f5a73792f8f09be0f0f4cf7e67c0973027bc69806f32",
+  "headers.json": "358d16982541dc3b617c27e95c2943c82e061f047c9a2803869c568aeab87161",
+  "screenshot.png": "1627c03e1a17890e242dc1199630164f451f2035acbc4f11509e529cbc94ff28",
+  "whois.json": "f2b6e9024a5ce7770712a5c9390b27d7561e7a2254355dc5683adee2e5175ecd"
+ },
+ "levels": [
+  [
+   "e4d3e6a226978a763bb2c2bba28649fb4b60c5f31495985c4650adf3ea64d2c0",
+   "3e36e82758c79cb513f08fa804b96b91b34a6037f901c65328d84db04907ed68",
+   "cf137cd73dd9c0e4ac2f0b132360b8ac3b241fbd58177b51e9f40f30d492dab3",
+   "cb4f84b33e3930e59cb57e7a8a1d879502b5c2e72c95e9aa4a429000b9b998d9",
+   "2c4b267251aa8c32cb0c731b3e8146704846733114852ee2ed361ea8e063e873"
+  ],
+  [
+   "6e5551f5b2dadfc739edb3d0ba62cf44db2d44ed900b69b4130c3288d14fe4a6",
+   "d631a99221170e4ac94b89af0c98743ed014cbd7c794cc232706cdc662d1a3b2",
+   "2c4b267251aa8c32cb0c731b3e8146704846733114852ee2ed361ea8e063e873"
+  ],
+  [
+   "bb3c04c5ec7741ed9eaaeac7006ce29460b1076b9ac46fd927cc003686b6cfcd",
+   "2c4b267251aa8c32cb0c731b3e8146704846733114852ee2ed361ea8e063e873"
+  ],
+  [
+   "f84f5c4a34757c7b593ba64d21eb76463d1f6acb717c1fadf2d800999fbc1763"
+  ]
+ ],
+ "verified": true,
+ "tampered": "dom.html",
+ "tamper_detected": true,
+ "tamper_named": [
+  "dom.html"
+ ],
+ "tamper_measured": "25/25",
+ "reverified": "25/25",
+ "n": {
+  "artifacts": 5,
+  "levels": 4
+ },
+ "sources": [
+  "packages/evidence build_bundle, verify_contents, merkle_levels (computed at build time)",
+  "reports/metrics.json: evidence_ledger (stored-bundle tamper test)"
+ ],
+ "measured_at": "2026-10-06T19:18:24.150444+00:00",
+ "generated_at": "2026-12-06T06:05:38.546453+00:00"
+}

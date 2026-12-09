@@ -1,0 +1,71 @@
+{
+ "id": "R10",
+ "slug": "live_status",
+ "section": "V-D Live run",
+ "replaces": "Fig. 8 (live candidate status)",
+ "duplicates_table": "Table VII (keep one)",
+ "caption": "Live run on the CT stream. (a) Status of the 4,920 candidates triage raised in the window, as recorded in the pipeline organisation's verdicts: 3,443 were never fetched (no verdict row), 0 were confirmed. (b) Why 788 pages could not be assessed, after the re-check of 1,435 domains (2026-10-08T02:09:52Z); 318 of them are one site, kennelstudio.com. Of the 1,477 candidates fetched, 55% served no page that could be assessed, which is why confirmation needs a re-check schedule rather than a single fetch.",
+ "files": [
+  "R10_live_status.pdf",
+  "R10_live_status.png"
+ ],
+ "status_counts": {
+  "no verdict row (candidate)": 3443,
+  "candidate": 444,
+  "unreachable": 814,
+  "dismissed": 219,
+  "confirmed": 0
+ },
+ "n_candidates": 4920,
+ "no_row": 3443,
+ "confirmed": 0,
+ "unreachable_causes": {
+  "HTTP 404 error page": 391,
+  "dns: name does not resolve": 144,
+  "tls / http protocol error": 77,
+  "timeout": 46,
+  "parked page (HTTP 2xx/3xx)": 40,
+  "HTTP 401 error page": 24,
+  "HTTP 403 error page": 23,
+  "HTTP 4xx error page (400)": 9,
+  "hosting provider phishing interstitial": 7,
+  "HTTP 5xx error page (503)": 7,
+  "connection refused / reset": 6,
+  "ssrf guard: non-public address": 4,
+  "HTTP 5xx error page (502)": 3,
+  "redirect loop": 2,
+  "other: could not fetch: playwright: Page.goto: net::ERR_INVALID_RES": 2,
+  "HTTP 4xx error page (418)": 2,
+  "resolves publicly now (was not, or DNS changed)": 1
+ },
+ "unreachable_groups": {
+  "HTTP 404": 391,
+  "DNS does not resolve": 144,
+  "TLS / HTTP protocol error": 77,
+  "Timeout": 46,
+  "Parked page": 40,
+  "Other HTTP 4xx": 58,
+  "Other (8 causes)": 32
+ },
+ "n_unreachable": 788,
+ "n_rechecked": 1435,
+ "rechecked_at": "2026-10-08T02:09:52Z",
+ "top_site": "kennelstudio.com",
+ "top_site_n": 318,
+ "distinct_sites": 332,
+ "distinct_sites_minus_1": 331,
+ "excl_n": 470,
+ "fetched": 1477,
+ "unreach_share_pct": 55.11171293161814,
+ "n": {
+  "live_candidates": 4920,
+  "rechecked_domains": 1435,
+  "unreachable": 788
+ },
+ "sources": [
+  "reports/metrics.json: live_pipeline_counts.org_verdicts (status as of its measured_at)",
+  "reports/metrics.json: live_confirmation.after.unreachable (re-check)"
+ ],
+ "measured_at": "2026-10-08T17:56:16Z",
+ "generated_at": "2026-12-06T06:03:56.056672+00:00"
+}

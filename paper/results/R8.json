@@ -1,0 +1,41 @@
+{
+ "id": "R8",
+ "slug": "triage_latency",
+ "section": "V-B Triage performance",
+ "replaces": "",
+ "duplicates_table": "Text of V-B (latency percentiles)",
+ "caption": "Cumulative distribution of triage time per domain name over 200,000 unique names from a real CT capture (log scale), measured 2026-12-05 on a 4-CPU laptop with the stream recorder paused. Median 227 µs, 95th percentile 1,195 µs, 99th percentile 4,173 µs; 99.21% of names finish inside the 5 ms budget (dotted). The slowest single name took 1,019 ms. An earlier run (2026-10-06) gave 294.5 µs and 5,333.8 µs.",
+ "files": [
+  "R8_triage_latency.pdf",
+  "R8_triage_latency.png"
+ ],
+ "p50": 227.1000121254474,
+ "p95": 1195.2000204473734,
+ "p99": 4173.199995420873,
+ "max_us": 1019472.8999922518,
+ "max_ms": 1019.4728999922518,
+ "n": 200000,
+ "within_pct": 99.2055,
+ "machine": "AMD64 Family 23 Model 24 Stepping 1, AuthenticAMD, 4 logical CPUs, Python 3.11.9",
+ "cpus": 4,
+ "measured_date": "2026-12-05",
+ "names_per_min": 6365,
+ "per_core_per_min": 264200,
+ "old_p50": 294.5,
+ "old_p99": 5333.8,
+ "old_date": "2026-10-06",
+ "earlier_run": {
+  "source": "reports/triage_bench.json",
+  "p50": 294.5,
+  "p95": 1519.2,
+  "p99": 5333.8,
+  "max": 107937.1,
+  "measured_at": "2026-10-06T14:30:31.302740+00:00"
+ },
+ "sources": [
+  "paper/runs/triage_latency.py on data/capture.jsonl (200,000 unique names), cached in paper/results/runs/triage_latency.json",
+  "reports/triage_bench.json (earlier run)"
+ ],
+ "measured_at": "2026-12-05T06:30:20.799182+00:00",
+ "generated_at": "2026-12-06T06:03:45.715626+00:00"
+}
