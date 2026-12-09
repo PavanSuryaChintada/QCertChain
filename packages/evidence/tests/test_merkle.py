@@ -16,3 +16,9 @@ def test_leaf_binds_the_artifact_name():
 def test_single_leaf_is_its_own_root():
     leaf = leaf_hash("a.html", hashlib.sha256(b"x").digest())
     assert merkle_root([leaf]) == leaf
+
+
+def test_levels_and_root_agree_for_every_size():
+    for n in range(1, 10):
+        leaves = [leaf_hash(f"f{i}", hashlib.sha256(bytes([i])).digest()) for i in range(n)]
+        assert merkle_levels(leaves)[-1] == [merkle_root(leaves)]
