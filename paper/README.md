@@ -10,11 +10,15 @@ PYTHONPATH=. .venv/Scripts/python.exe -m paper.make_figures --rerun      # recom
 PYTHONPATH=. .venv/Scripts/python.exe -m pytest paper/tests -q           # the figure pipeline's tests
 ```
 
-- `figures/`: `<ID>_<slug>.pdf` (vector, for LaTeX) and `.png` (300 dpi)
+- `figures/pdf/` (vector, for LaTeX) and `figures/png/` (300 dpi): every figure is one IEEE column (3.5 in) wide
+- `tif_results/`: the hand-over folder for whoever writes the paper: `tif/` (600 dpi TIFF), `pdf/` (vector
+  twins, since pdflatex cannot place a TIFF), the explanations, results, INDEX and the prompt. Every build
+  rewrites it; git-ignored.
 - `figure_explanations/`: each figure in plain words, with the measured numbers filled in
 - `results/<ID>.json`: the exact plotted values, caption, sources, sample size and date
 - `results/runs/`: cached expensive runs (CT capture scan, triage timing, baselines, greedy, QAOA). `--rerun`
   recomputes them; stop the demo stack (or pause certstream) first, because timings are measured.
+  `triage_latency.json` (raw samples, 4.5 MB) is git-ignored; `results/R8.json` keeps what R8 plots.
 - `INDEX.md`: generated list of all figures plus "Text fixes for the paper" (from `INDEX_NOTES.md`)
 - `PAPER_PROMPT.md`: the prompt for rewriting the paper from these figures
 

@@ -870,3 +870,18 @@ Format: **AI did** · **Owner decided** · **Verified by** · **Rulings** (AI ju
   about 22% narrower than planned. Fixed by drawing on the whole figure, restacking D2's signals into three bands,
   and moving D4's footnote. Final build: 19 figures, 19 explanations; `pytest paper/tests` 35 passed; repo suite
   946 passed (the one error needed the local test database, which passed once it was started).
+
+## Paper figures one column wide, as TIFF (2026-12-06)
+
+- **Asked:** every figure as TIFF, sized to fit one IEEE column (no two charts side by side); all images in one
+  folder to give a new session; the prompt to use all 19 figures in the paper.
+- **Done:**
+  - R10, R12 and R15 stack their panels; R4, D1 (architecture) and D3 (campaign graph) are redrawn for one column.
+  - `style.save` writes a 600 dpi RGB TIFF exactly 3.5 in wide and refuses a figure that renders more than 3% wider;
+    it caught labels or legends outside the canvas in R5, R9, R10 and R11, now fixed.
+  - Hand-over folder `paper/tif_results/`: `tif/`, `pdf/` (vector twins: pdflatex cannot place a TIFF, and a
+    Claude session cannot open one), explanations, results, INDEX, prompt. No PNG in it (owner).
+  - The owner moved the working copies into `paper/figures/pdf/` and `paper/figures/png/`; the build now writes there.
+- **Verified:** `pytest paper/tests` 39 passed; all 19 TIFFs 2100 px wide at 600 dpi, RGB.
+- **Committed (2026-12-09):** six commits on `paper-figures`, dated by the day of the work, with no AI attribution;
+  `paper/tif_results/`, the raw triage timing samples and personal zips are git-ignored.
