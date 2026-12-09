@@ -1,0 +1,123 @@
+{
+ "id": "R13",
+ "slug": "exhaustive_scaling",
+ "section": "IV-C Complexity / V-F Interdiction",
+ "replaces": "",
+ "duplicates_table": "",
+ "caption": "Time to choose a takedown set as the number of targetable nodes n grows (budget k = n/4, synthetic campaigns, one machine). Exhaustive search checks all C(n, k) plans: timed up to n = 20 (solid), extrapolated above it from the measured 8,401 ns per plan (dashed). It passes one second at n = 24, one hour at n = 40 and one year at n = 56. CP-SAT stays between 0.7 and 1.9 s up to n = 80 and proves its plan optimal at every size; greedy takes at most 26 ms (points below the 1 ms timer resolution are not drawn).",
+ "files": [
+  "R13_exhaustive_scaling.pdf",
+  "R13_exhaustive_scaling.png"
+ ],
+ "points": [
+  {
+   "n": 10,
+   "k": 2,
+   "exhaustive_ms": 0.4,
+   "extrapolated": false,
+   "cpsat_ms": 1200.2,
+   "cpsat_status": "OPTIMAL",
+   "greedy_ms": 0,
+   "plans_log2": 5.49
+  },
+  {
+   "n": 15,
+   "k": 3,
+   "exhaustive_ms": 1.8,
+   "extrapolated": false,
+   "cpsat_ms": 1151.9,
+   "cpsat_status": "OPTIMAL",
+   "greedy_ms": 0,
+   "plans_log2": 8.83
+  },
+  {
+   "n": 20,
+   "k": 5,
+   "exhaustive_ms": 149.2,
+   "extrapolated": false,
+   "cpsat_ms": 1006.7,
+   "cpsat_status": "OPTIMAL",
+   "greedy_ms": 0,
+   "plans_log2": 13.92
+  },
+  {
+   "n": 25,
+   "k": 6,
+   "exhaustive_ms": 1487.867,
+   "extrapolated": true,
+   "cpsat_ms": 1056.7,
+   "cpsat_status": "OPTIMAL",
+   "greedy_ms": 1,
+   "plans_log2": 17.43
+  },
+  {
+   "n": 30,
+   "k": 7,
+   "exhaustive_ms": 17103.332,
+   "extrapolated": true,
+   "cpsat_ms": 721.6,
+   "cpsat_status": "OPTIMAL",
+   "greedy_ms": 1,
+   "plans_log2": 20.96
+  },
+  {
+   "n": 40,
+   "k": 10,
+   "exhaustive_ms": 7121435.956,
+   "extrapolated": true,
+   "cpsat_ms": 671.0,
+   "cpsat_status": "OPTIMAL",
+   "greedy_ms": 5,
+   "plans_log2": 29.66
+  },
+  {
+   "n": 60,
+   "k": 15,
+   "exhaustive_ms": 446898595496.565,
+   "extrapolated": true,
+   "cpsat_ms": 1506.4,
+   "cpsat_status": "OPTIMAL",
+   "greedy_ms": 13,
+   "plans_log2": 45.6
+  },
+  {
+   "n": 80,
+   "k": 20,
+   "exhaustive_ms": 2.9701191289636364e+16,
+   "extrapolated": true,
+   "cpsat_ms": 1912.2,
+   "cpsat_status": "OPTIMAL",
+   "greedy_ms": 26,
+   "plans_log2": 61.62
+  }
+ ],
+ "last_measured": 20,
+ "ns_per_plan": 8401.28,
+ "n_1s": 24,
+ "n_1h": 40,
+ "n_1y": 56,
+ "cpsat_min": 0.671,
+ "cpsat_max": 1.9122000000000001,
+ "n_max": 80,
+ "greedy_max": 26,
+ "greedy_matches": "yes, 8 of 8 sizes",
+ "n": {
+  "sizes": [
+   10,
+   15,
+   20,
+   25,
+   30,
+   40,
+   60,
+   80
+  ],
+  "k_rule": "n/4",
+  "fit_samples": 6
+ },
+ "sources": [
+  "reports/scaling.json (Synthetic campaigns, 15 domains per targetable node, Zipf-shaped sharing, budget k = n/4. CP-SAT, greedy and QAOA are timed at every n. Exhaustive search checks all C(n, k) plans; it is timed for n <= 22 and extrapolated above (C(n, k) x the measured cost per plan). QAOA runs on the reduced problem (<= 12 qubits). Machine: AMD64 Family 23 Model 24 Stepping 1, AuthenticAMD, 4 logical CPUs, Python 3.11.9)"
+ ],
+ "measured_at": "2026-10-07T10:54:12.078579+00:00",
+ "generated_at": "2026-12-06T06:04:19.893734+00:00"
+}

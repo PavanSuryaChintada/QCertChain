@@ -1,0 +1,122 @@
+{
+ "id": "D1",
+ "slug": "architecture",
+ "section": "IV System design",
+ "replaces": "Fig. 1 (architecture)",
+ "duplicates_table": "",
+ "caption": "QCertChain as built, read top to bottom along the arrows. Each box names the module that implements the stage and, where we measured it, the result (sources in the figure's results file). Certificates are collected, de-duplicated and triaged; candidates are confirmed on page evidence, clustered into campaigns, and a takedown plan is chosen; each confirmed domain gets a signed evidence bundle whose hash is anchored on a permissioned ledger. Abuse reports are generated (400 so far) and never sent (0).",
+ "files": [
+  "D1_architecture.pdf",
+  "D1_architecture.png"
+ ],
+ "boxes": [
+  {
+   "title": "CT logs",
+   "module": "Certificate Transparency",
+   "number": "9 operators · 85.8% of minutes"
+  },
+  {
+   "title": "certstream-server-go",
+   "module": "certstream-server-go",
+   "number": ""
+  },
+  {
+   "title": "Ingest + dedup",
+   "module": "services/ingest",
+   "number": "1,839.6 certs/s (replay)"
+  },
+  {
+   "title": "Redis Streams",
+   "module": "Redis",
+   "number": ""
+  },
+  {
+   "title": "Triage (rules)",
+   "module": "services/ingest/triage.py",
+   "number": "p50 227 µs / name"
+  },
+  {
+   "title": "Analyst console",
+   "module": "apps/console",
+   "number": ""
+  },
+  {
+   "title": "Candidate store",
+   "module": "services/api (Supabase)",
+   "number": "4,920 live candidates"
+  },
+  {
+   "title": "Email headers",
+   "module": "services/api/routes/email.py",
+   "number": "paste / upload only"
+  },
+  {
+   "title": "Confirmation",
+   "module": "services/enrich/confirm.py",
+   "number": "p50 1.6 s, p95 22.7 s"
+  },
+  {
+   "title": "Campaign graph",
+   "module": "services/graph",
+   "number": "kit 1.00 · IP 0.80 · NS 0.60"
+  },
+  {
+   "title": "Takedown plan",
+   "module": "packages/interdict",
+   "number": "p50 131 ms (API)"
+  },
+  {
+   "title": "Evidence bundle",
+   "module": "packages/evidence",
+   "number": "tamper caught 25/25"
+  },
+  {
+   "title": "Ledger anchor",
+   "module": "contracts/EvidenceAnchor.sol",
+   "number": "400 roots, hashes only"
+  },
+  {
+   "title": "Abuse report",
+   "module": "packages/evidence/report.py",
+   "number": "400 generated, 0 sent"
+  }
+ ],
+ "numbers": {
+  "abuse_reports_sent": 0,
+  "ingest_rate": 1839.6,
+  "triage_p50": 227.1000121254474,
+  "verdict_p50": 1.552,
+  "verdict_p95": 22.653,
+  "cpsat_ms": 131,
+  "tamper": "25/25",
+  "anchored": 400,
+  "reports_generated": 400,
+  "reports_sent": 0,
+  "coverage_pct": 85.77,
+  "n_operators": 9,
+  "live_candidates": 4920
+ },
+ "ingest_rate": 1839.6,
+ "triage_p50": 227.1000121254474,
+ "verdict_p50": 1.552,
+ "verdict_p95": 22.653,
+ "cpsat_ms": 131,
+ "tamper": "25/25",
+ "anchored": 400,
+ "reports_generated": 400,
+ "reports_sent": 0,
+ "coverage_pct": 85.77,
+ "n_operators": 9,
+ "live_candidates": 4920,
+ "live_rate": 6365,
+ "n": {
+  "stages": 14
+ },
+ "sources": [
+  "reports/metrics.json: ingest, ct_capture.coverage, response_time, evidence_ledger, live_pipeline_counts",
+  "triage p50: paper/results/runs/triage_latency.json (2026-12-05)",
+  "services/graph/build.py EDGE_WEIGHTS"
+ ],
+ "measured_at": "2026-10-06T19:18:24.150444+00:00",
+ "generated_at": "2026-12-06T06:04:59.100465+00:00"
+}

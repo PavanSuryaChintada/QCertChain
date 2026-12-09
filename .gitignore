@@ -46,3 +46,10 @@ data/replay/
 
 # e2e run artifacts (screenshots, service logs)
 e2e/artifacts/
+
+# paper: the hand-over folder is rebuilt by `python -m paper.make_figures` (TIFF copies of paper/figures, 17 MB);
+# raw triage timing samples (4.5 MB; the summary is in paper/results/R8.json); personal zips of the folders
+paper/tif_results/
+paper/results/runs/triage_latency.json
+paper/*.zip
+/pack zip.zip

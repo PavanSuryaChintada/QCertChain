@@ -1,0 +1,54 @@
+{
+ "id": "R1",
+ "slug": "base_rate",
+ "section": "I Introduction / III Problem: the base rate",
+ "replaces": "Fig. 1 (motivation)",
+ "duplicates_table": "",
+ "caption": "Precision against the share of phishing in what is screened (log scale), each classifier from R2 run at recall 0.8. Black dotted: an idealised classifier with 99.9% specificity and 90% recall. On a balanced lab test (1:1, right marker) the best classifier is 82% precise; on the CT stream (1:1000, left marker) it is 0.5% precise, and even the idealised classifier reaches only 47%. ",
+ "files": [
+  "R1_base_rate.pdf",
+  "R1_base_rate.png"
+ ],
+ "fpr_at_recall_08": {
+  "LR (char n-grams)": 0.17585,
+  "LR (12 lexical features)": 0.47331666666666666,
+  "Random forest": 0.37283333333333335,
+  "Gradient boosting": 0.32503333333333334,
+  "Linear SVM (char n-grams)": 0.17761666666666667,
+  "Naive Bayes (char n-grams)": 0.23088333333333333,
+  "MLP (12 lexical features)": 0.32965
+ },
+ "precision_at_1_in_1000": {
+  "LR (char n-grams)": 0.004533241837402249,
+  "LR (12 lexical features)": 0.0016890345868890591,
+  "Random forest": 0.0021432752728992215,
+  "Gradient boosting": 0.002457694627141612,
+  "Linear SVM (char n-grams)": 0.004488354263557846,
+  "Naive Bayes (char n-grams)": 0.0034564334920628406,
+  "MLP (12 lexical features)": 0.0024233586326925924
+ },
+ "precision_at_1_to_1": {
+  "LR (char n-grams)": 0.8197981247117897,
+  "LR (12 lexical features)": 0.6282804748753257,
+  "Random forest": 0.6821088532044906,
+  "Gradient boosting": 0.71109004177654,
+  "Linear SVM (char n-grams)": 0.8183166544487445,
+  "Naive Bayes (char n-grams)": 0.776033498779364,
+  "MLP (12 lexical features)": 0.7081839507812154
+ },
+ "best": "LR, char n-grams",
+ "best_prec_lab_pct": 81.97981247117897,
+ "best_prec_ct_pct": 0.4533241837402249,
+ "ideal_prec_ct_pct": 47.39336492890995,
+ "excluded_note": "",
+ "n": {
+  "test_pos": 2767,
+  "test_neg": 60000
+ },
+ "sources": [
+  "paper/runs/baselines.py (false-positive rate at recall 0.8 per model)",
+  "paper/maths.py precision_at_prevalence"
+ ],
+ "measured_at": "2026-12-05T06:47:48.792735+00:00",
+ "generated_at": "2026-12-06T06:02:52.651912+00:00"
+}
