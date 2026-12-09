@@ -46,3 +46,10 @@ it("fmtAgo switches to minutes after two minutes", () => {
   expect(f.fmtAgo(119_000)).toBe("119s");
   expect(f.fmtAgo(600_000)).toBe("10 min");
 });
+
+it("choose is exact and fmtBig separates thousands", () => {
+  expect(f.choose(5, 2)).toBe(10n);
+  expect(f.choose(5, 0)).toBe(1n);
+  expect(f.choose(3, 5)).toBe(0n);
+  expect(f.fmtBig(f.choose(40, 4))).toBe("91,390");
+});
