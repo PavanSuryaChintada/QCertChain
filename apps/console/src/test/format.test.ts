@@ -53,3 +53,11 @@ it("choose is exact and fmtBig separates thousands", () => {
   expect(f.choose(3, 5)).toBe(0n);
   expect(f.fmtBig(f.choose(40, 4))).toBe("91,390");
 });
+
+it("fmtLongDuration spans milliseconds to years", () => {
+  expect(f.fmtLongDuration(null)).toBe("–");
+  expect(f.fmtLongDuration(500)).toBe("500 ms");
+  expect(f.fmtLongDuration(4200)).toBe("4.2 s");
+  expect(f.fmtLongDuration(3 * 3600 * 1000)).toBe("3 hours");
+  expect(f.fmtLongDuration(36_412 * 365 * 86400 * 1000)).toBe("36,000 years");
+});
