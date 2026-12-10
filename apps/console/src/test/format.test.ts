@@ -61,3 +61,13 @@ it("fmtLongDuration spans milliseconds to years", () => {
   expect(f.fmtLongDuration(3 * 3600 * 1000)).toBe("3 hours");
   expect(f.fmtLongDuration(36_412 * 365 * 86400 * 1000)).toBe("36,000 years");
 });
+
+it("domainOfUrl, sentence and searchSpaceExponent", () => {
+  expect(f.domainOfUrl("https://sbi-verify.xyz/login?x=1")).toBe("sbi-verify.xyz");
+  expect(f.domainOfUrl("hdfc-kyc.top/a")).toBe("hdfc-kyc.top");
+  expect(f.sentence("takedown_filed")).toBe("Takedown filed");
+  expect(f.sentence("  ")).toBe("");
+  expect(f.searchSpaceExponent(20)).toBe("20");
+  expect(f.searchSpaceExponent(20.37)).toBe("20.4");
+  expect(f.searchSpaceExponent(Infinity)).toBe("?");
+});
