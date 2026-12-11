@@ -193,6 +193,8 @@ Or everything in containers: `docker compose up -d` (API on `localhost:8000`). T
 
 The system runs with Qiskit uninstalled and with the chain node down.
 
+Unit tests only, no Postgres or network: `pytest -m "not db and not network and not chain and not e2e and not perf"`.
+
 ---
 
 ## Offline demo
