@@ -13,3 +13,9 @@ formulation runs on QAOA. Quantum is not in the critical path.
 - `validate` — every plan passes this gate: within budget, known nodes, no duplicates.
 
 Zero imports from the rest of the QCertChain repository. MIT licensed. Qiskit is an optional extra.
+
+## Tests
+
+```bash
+pytest packages/interdict/tests -m "not quantum"   # drop the -m filter when Qiskit is installed
+```
