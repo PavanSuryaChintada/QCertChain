@@ -27,9 +27,16 @@ def _dump(v) -> bytes:
     return json.dumps(v, indent=1, default=str, ensure_ascii=False).encode("utf-8")
 
 
-def evidence_artifacts(page: FetchedPage | None, e: Enrichment, *, source: str) -> tuple[dict[str, bytes], bool]:
-    """BLOCKCHAIN.md §5 artifact set. Returns (artifacts, partial)."""
-    arts: dict[str, bytes] = {}
+# Evidence files a non-page signal may add (services/enrich/deception.py). Each is one more leaf under the same
+# Merkle rule; the existing artifacts are never replaced.
+EXTRA_ARTIFACTS = ("decoy_events.json", "honeytoken_events.json")
+
+
+def evidence_artifacts(page: FetchedPage | None, e: Enrichment, *, source: str,
+                       extra: dict[str, bytes] | None = None) -> tuple[dict[str, bytes], bool]:
+    """BLOCKCHAIN.md §5 artifact set, plus the deception evidence files when a deception signal fired.
+    Returns (artifacts, partial)."""
+    arts: dict[str, bytes] = {n: b for n, b in (extra or {}).items() if n in EXTRA_ARTIFACTS}
     if page is not None:
         arts["dom.html"] = page.html.encode("utf-8")
         arts["headers.json"] = _dump({"status": page.status, "final_url": page.final_url,
@@ -65,7 +72,7 @@ def prepare_bundle(domain_id: int, name: str, result: ConfirmResult, page: Fetch
                    signing_key_hex: str, source: str) -> PreparedBundle:
     """Write artifacts, build the Merkle root, sign it, render the (unsent) report. No database access."""
     bundle_id = str(uuid.uuid4())
-    arts, partial = evidence_artifacts(page, e, source=source)
+    arts, partial = evidence_artifacts(page, e, source=source, extra=result.extra_artifacts)
     b = build_bundle(Path(evidence_dir), bundle_id, arts, signing_key_hex, partial=partial)
     body = render_abuse_report(domain=name, recipient=e.abuse_email, bundle=b,
                                signals=[s.__dict__ for s in result.signals],
