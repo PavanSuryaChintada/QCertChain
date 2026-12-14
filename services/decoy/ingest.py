@@ -19,6 +19,7 @@ import sqlalchemy as sa
 
 from services.config import ROOT, SETTINGS
 from services.decoy.events import DecoyEvent, normalize_opencanary
+from services.honeytoken import TokenRecord, match
 
 LOGS = {"decoy.jsonl": "decoy_router", "opencanary.log": "opencanary"}
 RAISE_STATUSES = ("candidate", "unreachable", "dismissed")
@@ -51,7 +52,28 @@ def to_events(source: str, lines: list[dict]) -> list[DecoyEvent]:
     return [DecoyEvent.from_dict(x) for x in lines if x.get("event_uid") and x.get("source") == "decoy_router"]
 
 
+def load_tokens(c: sa.Connection) -> list[TokenRecord]:
+    return [TokenRecord(r.token_id, r.token_sha256, r.placement, r.issued_route, r.domain_scope) for r in c.execute(
+        sa.text("select token_id, token_sha256, placement, issued_route, domain_scope from honeytokens"))]
+
+
 def resolve_tokens(c: sa.Connection, events: list[DecoyEvent]) -> list[DecoyEvent]:
+    """The database decides which presented value is a honey token, not the decoy: each presented SHA-256 is matched
+    (constant time) against `honeytokens`. A decoy that claims a token the database does not know is downgraded."""
+    records = load_tokens(c) if any(e.detail.get("presented") or e.token_id for e in events) else []
+    for e in events:
+        hit = None
+        for p in e.detail.get("presented") or []:
+            rec = match(p.get("sha256", ""), records)
+            if rec is not None and hit is None:
+                hit = (rec, p.get("channel"))
+        if hit is not None:
+            rec, channel = hit
+            e.kind, e.token_id = "honeytoken_used", rec.token_id
+            e.detail = {**e.detail, "channel": channel, "placement": rec.placement, "issued_route": rec.issued_route}
+        elif e.kind == "honeytoken_used":
+            e.detail = {**e.detail, "unverified_token_id": e.token_id}
+            e.kind, e.token_id = "probe", None
     return events
 
 
@@ -73,14 +95,18 @@ def insert_events(c: sa.Connection, events: list[DecoyEvent]) -> list[dict]:
     ).mappings().all()]
 
 
-def linked_domains(c: sa.Connection, ips: list[str], limit: int = 100) -> list[int]:
-    """Existing, not-yet-confirmed domains whose own IP sent a new event. Never creates a domain."""
-    if not ips:
+def linked_domains(c: sa.Connection, ips: list[str], token_ids: list[str] = (), limit: int = 100) -> list[int]:
+    """Existing, not-yet-confirmed domains whose own IP sent a new event, or that a used honey token was scoped to.
+    Never creates a domain."""
+    if not ips and not token_ids:
         return []
     return list(c.execute(sa.text("""
-        select d.id from org_domains d join enrichment e on e.domain_id = d.id
-        where d.status = any(:st) and e.ip_addresses && cast(:ips as inet[])
-        order by d.id desc limit :n"""), {"st": list(RAISE_STATUSES), "ips": sorted(set(ips)), "n": limit}).scalars())
+        select d.id from org_domains d left join enrichment e on e.domain_id = d.id
+        where d.status = any(:st)
+          and (e.ip_addresses && cast(:ips as inet[])
+               or d.name in (select domain_scope from honeytokens where token_id = any(:t)))
+        order by d.id desc limit :n"""),
+        {"st": list(RAISE_STATUSES), "ips": sorted(set(ips)), "t": sorted(set(token_ids)), "n": limit}).scalars())
 
 
 def purge(c: sa.Connection, days: int) -> int:
@@ -98,7 +124,8 @@ def run_once(log_dir: Path, offsets_path: Path, org_id: int, redis=None) -> dict
             stats["read"] += len(lines)
             new = insert_events(c, to_events(source, lines))
             stats["inserted"] += len(new)
-            raise_ids.update(linked_domains(c, [r["source_ip"] for r in new if r["source_ip"]]))
+            raise_ids.update(linked_domains(c, [r["source_ip"] for r in new if r["source_ip"]],
+                                            [r["token_id"] for r in new if r["token_id"]]))
         stats["purged"] = purge(c, SETTINGS.decoy_retention_days)
     # after commit: the enrich worker must see the new events when it re-checks the domain
     if raise_ids and redis is not None:

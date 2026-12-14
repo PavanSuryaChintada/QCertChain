@@ -40,7 +40,8 @@ def test_ingest_is_idempotent_and_keeps_only_redacted_fields(db):
 
 def test_a_token_use_must_name_its_token(db):
     with pytest.raises(sa.exc.IntegrityError):
-        insert_events(db, [ev("dr:t", "203.0.113.7", kind="honeytoken_used")])
+        db.execute(sa.text("insert into decoy_events (event_uid, source, kind, occurred_at) "
+                           "values ('dr:t', 'decoy_router', 'honeytoken_used', now())"))
 
 
 def test_honeytokens_store_a_hash_and_nothing_else(db):

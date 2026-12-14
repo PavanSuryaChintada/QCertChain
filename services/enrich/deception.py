@@ -17,10 +17,12 @@ from datetime import datetime, timedelta, timezone
 
 from services.config import SETTINGS
 from services.enrich.confirm import DetectorSignal, Signal
+from services.honeytoken import TokenRecord, strength
 
 # The detector registry for the deception signals: detector -> {signal name: strongest strength it may carry}.
 DETECTORS: dict[str, dict[str, str]] = {
     "decoy_probe": {"decoy_hit_linked_infra": "strong", "decoy_hit_unlinked": "moderate"},
+    "honeytoken_use": {"honeytoken_presented": "strong"},
 }
 _RANK = {"weak": 0, "moderate": 1, "strong": 2}
 MAX_IDS = 20   # event ids listed per signal; the evidence file carries every event
@@ -102,13 +104,45 @@ def decoy_probe_signals(events: list[dict], links: Links, window_s: int) -> tupl
                               detector="decoy_probe"))], near
 
 
-def evaluate(events: list[dict], links: Links, *, window_s: int) -> tuple[list[Signal], dict[str, bytes]]:
+def honeytoken_signals(events: list[dict], tokens: dict[str, TokenRecord], links: Links
+                       ) -> tuple[list[Signal], list[dict]]:
+    """Token uses that concern this domain (the presenting IP is linked to it, or the token was scoped to it) ->
+    honeytoken_presented, strong or weak by honeytoken.strength (docs/integration-plan.md §1.6)."""
+    graded: dict[str, list[dict]] = {"strong": [], "weak": []}
+    for e in events:
+        rec = tokens.get(e.get("token_id") or "")
+        if e.get("kind") != "honeytoken_used" or rec is None:
+            continue
+        ip = e.get("source_ip")
+        ip_linked = ip in links.own_ips or ip in links.kit_peer_ips
+        if not ip_linked and rec.domain_scope != links.domain:
+            continue
+        graded[strength(rec, (e.get("detail") or {}).get("channel") or "", e.get("path"), ip_linked)].append(e)
+    signals = []
+    for level, used in graded.items():
+        if used:
+            routes = ", ".join(sorted({e.get("path") or "?" for e in used})[:5])
+            places = ", ".join(sorted({tokens[e["token_id"]].placement for e in used}))
+            arts = tuple([f"honeytoken_event:{i}" for i in _ids(used)] + [f"attribution:{links.domain}"])
+            signals.append(registered(DetectorSignal(
+                "honeytoken_presented", level, f"{len(used)} use(s) of planted {places} token(s) on {routes}", arts,
+                detector="honeytoken_use")))
+    return signals, graded["strong"] + graded["weak"]
+
+
+def evaluate(events: list[dict], links: Links, *, window_s: int, tokens: dict[str, TokenRecord] | None = None
+             ) -> tuple[list[Signal], dict[str, bytes]]:
     """All deception signals for one domain, and the evidence files behind them (only events a signal rests on)."""
     signals, decoy_events = decoy_probe_signals(events, links, window_s)
+    token_signals, token_events = honeytoken_signals(events, tokens or {}, links)
     arts: dict[str, bytes] = {}
     if decoy_events:
         arts["decoy_events.json"] = _dump(decoy_events)
-    return signals, arts
+    if token_events:
+        arts["honeytoken_events.json"] = _dump(
+            [{**e, "token": {k: v for k, v in tokens[e["token_id"]].public().items() if k != "sha256"}}
+             for e in token_events])
+    return signals + token_signals, arts
 
 
 def _dump(rows: list[dict]) -> bytes:
@@ -141,18 +175,26 @@ def load(c, domain_id: int, name: str, ips: list[str], dom_hash: str | None) -> 
     linked_ips = sorted(links.own_ips | set(kit_peers))
     window = SETTINGS.decoy_unlinked_window_s
     blocks = sorted({str(b) for b in (_block(ip) for ip in links.own_ips) if b is not None}) if window > 0 else []
-    if not linked_ips and not blocks:
-        return [], links
     rows = c.execute(sa.text(f"""
         select {EVENT_COLS} from decoy_events
         where source_ip = any(cast(:ips as inet[]))
            or (source_ip <<= any(cast(:blocks as cidr[]))
                and occurred_at between cast(:ref as timestamptz) - make_interval(secs => :w)
                                    and cast(:ref as timestamptz) + make_interval(secs => :w))
+           or token_id in (select token_id from honeytokens where domain_scope = :name)
         order by occurred_at desc limit :n"""),
         {"ips": linked_ips, "blocks": blocks, "ref": links.reference_time or datetime.now(timezone.utc),
-         "w": window, "n": MAX_EVENTS}).mappings().all()
+         "w": window, "name": name, "n": MAX_EVENTS}).mappings().all()
     return [dict(r) for r in rows], links
+
+
+def load_tokens(c, token_ids: list[str]) -> dict[str, TokenRecord]:
+    import sqlalchemy as sa
+    if not token_ids:
+        return {}
+    return {r.token_id: TokenRecord(r.token_id, r.token_sha256, r.placement, r.issued_route, r.domain_scope)
+            for r in c.execute(sa.text("""select token_id, token_sha256, placement, issued_route, domain_scope
+                                          from honeytokens where token_id = any(:t)"""), {"t": sorted(set(token_ids))})}
 
 
 def signals_for(c, domain_id: int, name: str, ips: list[str], dom_hash: str | None
@@ -160,4 +202,5 @@ def signals_for(c, domain_id: int, name: str, ips: list[str], dom_hash: str | No
     events, links = load(c, domain_id, name, ips, dom_hash)
     if not events:
         return [], {}
-    return evaluate(events, links, window_s=SETTINGS.decoy_unlinked_window_s)
+    tokens = load_tokens(c, [e["token_id"] for e in events if e.get("token_id")])
+    return evaluate(events, links, window_s=SETTINGS.decoy_unlinked_window_s, tokens=tokens)

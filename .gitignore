@@ -53,3 +53,6 @@ paper/tif_results/
 paper/results/runs/triage_latency.json
 paper/*.zip
 /pack zip.zip
+
+# decoys: bait plaintext, attacker logs and ingest offsets (never commit; never bake into an image)
+data/decoy/
