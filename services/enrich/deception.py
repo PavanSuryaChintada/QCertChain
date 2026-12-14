@@ -22,7 +22,7 @@ from services.honeytoken import TokenRecord, strength
 # The detector registry for the deception signals: detector -> {signal name: strongest strength it may carry}.
 DETECTORS: dict[str, dict[str, str]] = {
     "decoy_probe": {"decoy_hit_linked_infra": "strong", "decoy_hit_unlinked": "moderate"},
-    "honeytoken_use": {"honeytoken_presented": "strong"},
+    "honeytoken_use": {"honeytoken_presented": "strong", "canary_alert_unplaced": "weak"},
 }
 _RANK = {"weak": 0, "moderate": 1, "strong": 2}
 MAX_IDS = 20   # event ids listed per signal; the evidence file carries every event
@@ -135,6 +135,15 @@ def evaluate(events: list[dict], links: Links, *, window_s: int, tokens: dict[st
     """All deception signals for one domain, and the evidence files behind them (only events a signal rests on)."""
     signals, decoy_events = decoy_probe_signals(events, links, window_s)
     token_signals, token_events = honeytoken_signals(events, tokens or {}, links)
+    # a canary someone else placed, fired from this domain's infrastructure: context only (weak)
+    context = [e for e in events if e.get("kind") == "canary_alert"
+               and (e.get("source_ip") in links.own_ips or e.get("source_ip") in links.kit_peer_ips)]
+    if context:
+        token_signals.append(registered(DetectorSignal(
+            "canary_alert_unplaced", "weak", f"{len(context)} canary alert(s) not placed by QCertChain, from this "
+            "domain's infrastructure", tuple([f"decoy_event:{i}" for i in _ids(context)]
+                                             + [f"attribution:{links.domain}"]), detector="honeytoken_use")))
+        decoy_events = decoy_events + context
     arts: dict[str, bytes] = {}
     if decoy_events:
         arts["decoy_events.json"] = _dump(decoy_events)

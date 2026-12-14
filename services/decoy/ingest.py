@@ -60,13 +60,19 @@ def load_tokens(c: sa.Connection) -> list[TokenRecord]:
 def resolve_tokens(c: sa.Connection, events: list[DecoyEvent]) -> list[DecoyEvent]:
     """The database decides which presented value is a honey token, not the decoy: each presented SHA-256 is matched
     (constant time) against `honeytokens`. A decoy that claims a token the database does not know is downgraded."""
-    records = load_tokens(c) if any(e.detail.get("presented") or e.token_id for e in events) else []
+    records = load_tokens(c) if any(e.detail.get("presented") or e.token_id or e.detail.get("claimed_token_id")
+                                    for e in events) else []
     for e in events:
         hit = None
         for p in e.detail.get("presented") or []:
             rec = match(p.get("sha256", ""), records)
             if rec is not None and hit is None:
                 hit = (rec, p.get("channel"))
+        claimed = e.detail.get("claimed_token_id")   # canary memo: only a canary QCertChain placed counts
+        if hit is None and claimed:
+            rec = next((r for r in records if r.token_id == claimed and r.placement == "canarytoken"), None)
+            if rec is not None:
+                hit = (rec, "canary")
         if hit is not None:
             rec, channel = hit
             e.kind, e.token_id = "honeytoken_used", rec.token_id

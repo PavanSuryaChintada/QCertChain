@@ -116,7 +116,7 @@ def normalize_canary(payload: dict, received_at: str | None = None) -> DecoyEven
     extra = payload.get("additional_data") if isinstance(payload.get("additional_data"), dict) else {}
     memo = str(payload.get("memo") or "")
     m = CANARY_MEMO.search(memo)
-    detail = {"channel": scrub(str(payload.get("channel") or ""), 40), "memo": scrub(memo),
+    detail = {"canary_channel": scrub(str(payload.get("channel") or ""), 40), "memo": scrub(memo),
               "reported_time": scrub(str(payload.get("time") or ""), 60)}
     if m:
         detail["claimed_token_id"] = m.group(1)

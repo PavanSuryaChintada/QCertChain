@@ -65,6 +65,8 @@ class Settings:
     # a probe from the domain's network block (/24, /48) within this many seconds of it becoming a candidate is a
     # MODERATE signal (never strong). 0 = off.
     decoy_unlinked_window_s: int = 3600
+    # POST /hooks/canary is off unless this shared secret is set (compared in constant time)
+    canary_webhook_secret: str = ""
 
 
 def _parse_env_file(path: Path) -> dict[str, str]:

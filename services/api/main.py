@@ -11,8 +11,8 @@ from fastapi.responses import JSONResponse
 
 from services.api.deps import get_principal, rate_limit, require_key_header
 from services.api.timing import TimingMiddleware
-from services.api.routes import (accounts, admin, campaigns, domains, email, evidence, ledger, ops, plans, public,
-                                 stream, superadmin)
+from services.api.routes import (accounts, admin, campaigns, domains, email, evidence, hooks, ledger, ops, plans,
+                                 public, stream, superadmin)
 from services.config import SETTINGS
 from services.ingest.triage import warm
 
@@ -101,3 +101,5 @@ for r in (stream.router, domains.router, campaigns.router, plans.router, evidenc
 # list, which shows read-only keys only; and the home page's live certificate panel (masked candidates, cached).
 app.include_router(accounts.router)
 app.include_router(public.router)
+# Keyless by design: canary-token webhooks cannot send a key; a shared secret instead, and off unless configured.
+app.include_router(hooks.router)
