@@ -1,0 +1,64 @@
+# QCertChain decoys: a SEPARATE compose project on its own internal network (CLAUDE.md invariant: never on the API's
+# or the database's network). Nothing here has a database URL, a Redis URL, a key or a .env file.
+#
+#   docker compose -f deploy/decoy/docker-compose.yml up -d --build              # decoy router + OpenCanary
+#   docker compose -f deploy/decoy/docker-compose.yml --profile demo run --rm attacker   # one probe + one token use
+#
+# The only thing shared with the main stack is ../../data/decoy/events (append-only JSON logs), read on the main side
+# by `python -m services.decoy.ingest`. Honey-token hashes and the bait come in read-only from ../../data/decoy/config
+# (written by `python -m services.honeytoken.cli mint`).
+#
+# `internal: true` = no route out and no published ports: nothing outside this network can reach the decoys, and the
+# decoys can reach nothing (no outbound calls). Exposing a decoy to the internet is a separate, explicit decision.
+# On Linux hosts, make ../../data/decoy/events writable by uid 10001 (the decoys run unprivileged).
+name: qcertchain-decoy
+
+x-hardened: &hardened
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp"]
+  restart: unless-stopped
+
+services:
+  decoy:
+    <<: *hardened
+    build: {context: ../.., dockerfile: services/decoy/Dockerfile}
+    environment:
+      DECOY_LOG: /events/decoy.jsonl
+      DECOY_TOKENS: /config/tokens.json
+      DECOY_PLACEMENTS: /config/placements.json
+    volumes:
+      - ../../data/decoy/events:/events
+      - ../../data/decoy/config:/config:ro
+    networks:
+      decoy_net: {ipv4_address: 172.31.66.10}
+
+  opencanary:
+    <<: *hardened
+    build: {context: ., dockerfile: opencanary.Dockerfile}
+    tmpfs: ["/tmp", "/home/canary"]
+    volumes:
+      - ./opencanary.conf:/etc/opencanaryd/opencanary.conf:ro
+      - ../../data/decoy/events:/events
+    networks:
+      decoy_net: {ipv4_address: 172.31.66.11}
+
+  # Demo only: a client with a FIXED test IP (172.31.66.66) on the decoy network. scripts/demo_decoy_flow.py gives the
+  # test domain this IP as its infrastructure, so the probe is "linked to the domain's own IP".
+  attacker:
+    profiles: [demo]
+    image: curlimages/curl:8.11.1
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["curl -s -o /dev/null -w '%{http_code} /.env\\n' http://172.31.66.10:8080/.env; curl -s -o /dev/null -w '%{http_code} /api/v1/keys/list\\n' -H \"Authorization: Bearer $$DEMO_TOKEN\" http://172.31.66.10:8080/api/v1/keys/list"]
+    environment:
+      DEMO_TOKEN: ${DEMO_TOKEN:-}
+    depends_on: [decoy]
+    networks:
+      decoy_net: {ipv4_address: 172.31.66.66}
+
+networks:
+  decoy_net:
+    internal: true
+    ipam:
+      config: [{subnet: 172.31.66.0/24}]

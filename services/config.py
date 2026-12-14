@@ -58,6 +58,13 @@ class Settings:
     # the one super admin, upserted by `python -m scripts.superadmin set` (never from argv)
     superadmin_email: str = ""
     superadmin_password: str = ""
+    # decoys (docs/decoy-and-honeytokens.md): the isolated decoys' JSON logs, read by services.decoy.ingest
+    decoy_log_dir: str = "data/decoy/events"
+    decoy_org: str = ""                 # whose verdicts decoy evidence feeds; empty = pipeline_org
+    decoy_retention_days: int = 30
+    # a probe from the domain's network block (/24, /48) within this many seconds of it becoming a candidate is a
+    # MODERATE signal (never strong). 0 = off.
+    decoy_unlinked_window_s: int = 3600
 
 
 def _parse_env_file(path: Path) -> dict[str, str]:
