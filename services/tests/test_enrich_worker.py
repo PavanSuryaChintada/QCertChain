@@ -132,3 +132,30 @@ async def test_a_due_retry_goes_before_older_queued_items():
     await r.zadd(enrich_worker.RETRY_ZSET, {"9": 0})  # due long ago
     await enrich_worker._promote_retries(r)
     assert await enrich_worker.pop_next(r) == "9"
+
+
+@pytest.mark.parametrize("page_strong, expected", [(False, "candidate"), (True, "confirmed")])
+async def test_a_decoy_hit_joins_the_gate_but_never_confirms_alone(db, tmp_path, monkeypatch, page_strong, expected):
+    """Part F: a probe from the domain's own IP is one strong signal; eq. 2 still needs an independent second one."""
+    from services.decoy.events import DecoyEvent
+    from services.decoy.ingest import insert_events
+    name = f"sbi-kyc-decoy-{int(page_strong)}.top"
+    t = triage(name)
+    d, _ = repo.upsert_candidate(db, name=name, etld1=t.etld1, cert_id=None, triage=t,
+                                 source="certstream", ct_seen_at=datetime.now(timezone.utc))
+    insert_events(db, [DecoyEvent(f"dr:w{int(page_strong)}", "decoy_router", "probe",
+                                  datetime.now(timezone.utc).isoformat(), "203.0.113.77", path="/.env")])
+    page = [Signal("credential_post_foreign", "strong", "form posts off-site", ("endpoint:evil.example",))] \
+        if page_strong else [Signal("brand_in_title", "moderate", "x")]
+
+    async def fake_confirm(domain, brand, **kw):
+        return (ConfirmResult("candidate", 0.5, page, sum(s.strength == "strong" for s in page)), None,
+                Enrichment(ip_addresses=["203.0.113.77"]))
+
+    monkeypatch.setattr(enrich_worker, "confirm", fake_confirm)
+    r = fr.FakeRedis(decode_responses=True)
+    verdict = await enrich_worker.handle_one(d, conn=db, redis=r, evidence_dir=tmp_path,
+                                             signing_key_hex=nacl.signing.SigningKey.generate().encode().hex())
+    reasons = db.execute(sa.text("select confirm_reasons from org_domains where id=:d"), {"d": d}).scalar()
+    assert verdict == expected
+    assert any(s.get("detector") == "decoy_probe" for s in reasons["signals"])

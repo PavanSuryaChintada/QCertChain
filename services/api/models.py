@@ -95,6 +95,7 @@ class SignalOut(BaseModel):
     strength: SignalStrength
     detail: str
     artifacts: list[str] = []   # what it rests on (S3b): two strong signals count only on different artifacts
+    detector: str | None = None  # deception signals only (decoy_probe, honeytoken_use); page signals: the name
 
 
 class ConfirmationOut(BaseModel):
@@ -134,6 +135,8 @@ class DomainDetail(BaseModel):
     enrichment: EnrichmentOut | None
     campaign_id: str | None
     evidence_bundle_id: str | None
+    case_token_id: int | None = None  # ERC-721 case token of that bundle (ANCHOR_CASES=true only)
+    case_token_tx: str | None = None
 
 
 # ---- campaigns -------------------------------------------------------------------------------------

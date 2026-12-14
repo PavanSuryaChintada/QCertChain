@@ -189,6 +189,12 @@ The full record. **Every verdict carries its reasons — a verdict without reaso
 
 **`strong_count` must be ≥ 2 for `verdict: "confirmed"`.** The UI should treat a confirmed verdict with `strong_count < 2` as a backend bug and display it as a candidate.
 
+Decoy and honey-token signals (see `docs/decoy-and-honeytokens.md`) appear in `signals` like page signals, plus a
+`"detector"` field (`"decoy_probe"` or `"honeytoken_use"`; absent on page signals). They pass the same two-strong rule
+and share one artifact per domain, so at most one of them counts. When `ANCHOR_CASES=true` and the latest bundle has
+been minted as an ERC-721 case token, the record also carries `"case_token_id": 3, "case_token_tx": "0x..."`
+(both `null` otherwise).
+
 ### `POST /domains/{id}/confirm`
 Force re-confirmation. `202 Accepted`, returns `{"queued": true, "domain_id": 88213}`.
 
@@ -537,6 +543,31 @@ or `other` without a brand. If the background setup is lost, `python -m scripts.
 
 ### `POST /superadmin/orgs/{slug}/deactivate` → `{ "slug", "active": false }`; its keys stop working. `409` for the
 pipeline organisation (live candidates are confirmed on its behalf).
+
+### `GET /decoy/events?ip=&path=&since=&domain_id=&limit=50&cursor=` (org key, read-only)
+
+This org's decoy and honey-token events, newest first, as a `Page`. `domain_id` returns only the events that domain's
+current verdict cites. Headers are already redacted; the hash of a presented value is never returned.
+
+```json
+{"items": [{"id": 41, "source": "decoy_router", "kind": "honeytoken_used", "occurred_at": "2026-12-14T10:01:00Z",
+            "source_ip": "203.0.113.7", "user_agent": "curl/8.11.1", "method": "GET", "path": "/api/v1/keys/list",
+            "headers": {"authorization": "[redacted]"}, "body_sha256": null, "token_id": "ht_1a2b3c4d5e6f7a8b",
+            "detail": {"status": 403, "channel": "header", "placement": "decoy_api_key"}}],
+ "limit": 50, "next_cursor": null}
+```
+
+`422` for an `ip` that is not an IP address.
+
+### `GET /honeytokens/{token_id}` (org key, read-only)
+
+`{ "token_id", "placement", "issued_route", "domain_scope", "created_at", "uses", "last_used_at" }`. Never the token or
+its hash. `404` for a token of another organisation.
+
+### `POST /hooks/canary` (no key; shared secret in `X-Canary-Secret`)
+
+Canarytokens webhook. `202` when stored, `401` for a wrong secret, `404` when `CANARY_WEBHOOK_SECRET` is not set.
+Stores an event and nothing else: it never sends, reports or writes to the chain.
 
 ---
 

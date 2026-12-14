@@ -62,7 +62,8 @@ def domain_detail(domain_id: int, s: Scope = Depends(get_scope)):
     return DomainDetail(id=r["id"], name=r["name"], etld1=r["etld1"], status=r["status"], source=r["source"],
                         first_seen=r["first_seen"], last_seen=r["last_seen"], triage=triage,
                         confirmation=confirmation, enrichment=enrichment, campaign_id=r["campaign_id_s"],
-                        evidence_bundle_id=r["bundle_id"])
+                        evidence_bundle_id=r["bundle_id"], case_token_id=r["case_token_id"],
+                        case_token_tx=r["case_token_tx"])
 
 
 @router.post("/domains/{domain_id}/confirm", status_code=202)

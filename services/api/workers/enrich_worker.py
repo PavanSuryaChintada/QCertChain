@@ -24,7 +24,8 @@ from services.config import SETTINGS
 from functools import lru_cache
 
 from services.enrich import signal_switch
-from services.enrich.confirm import confirm
+from services.enrich import deception
+from services.enrich.confirm import confirm, with_signals
 from services.ml.brand_refs import load_brand_favicons
 
 from services.ingest.triage import _brands, warm
@@ -87,6 +88,8 @@ async def handle_one(domain_id: int, *, conn: sa.Connection, redis, evidence_dir
     if result.signals and result.signals[0].name == "rate_limited":
         await redis.zadd(RETRY_ZSET, {item(domain_id, org_id, force): time.time() + RETRY_DELAY_S})
         return "requeued"
+    # Decoy and honey-token evidence joins the SAME eq. 2 gate; it can raise this existing candidate, never confirm alone.
+    result = with_signals(result, *deception.signals_for(conn, domain_id, row.name, e.ip_addresses, e.dom_hash))
     persist_result(conn, domain_id, row.name, result, page, e, evidence_dir=evidence_dir,
                    signing_key_hex=signing_key_hex, source=row.source)
     if result.verdict == "unreachable":
