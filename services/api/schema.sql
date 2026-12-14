@@ -326,6 +326,19 @@ create table if not exists anchor_queue (
 );
 alter table anchor_queue add column if not exists next_attempt_at timestamptz default now();
 create index if not exists anchor_due_idx on anchor_queue (done, next_attempt_at);
+
+-- ERC-721 case receipts (contracts/CaseToken.sol), minted only when ANCHOR_CASES=true: the bundle root and the
+-- campaign id go on chain, nothing else.
+alter table evidence_bundles add column if not exists case_token_id bigint;
+alter table evidence_bundles add column if not exists case_token_tx text;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'ledger_events_kind_check'
+                 and pg_get_constraintdef(oid) like '%case_minted%') then
+    alter table ledger_events drop constraint if exists ledger_events_kind_check;
+    alter table ledger_events add constraint ledger_events_kind_check check (kind in
+      ('campaign_published','evidence_anchored','attested','corroborated','case_minted'));
+  end if;
+end $$;
 -- anchoring is NON-BLOCKING. If the chain is down, detection, clustering
 -- and interdiction all continue. Nothing in the critical path waits here.
 

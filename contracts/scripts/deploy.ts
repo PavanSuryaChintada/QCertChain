@@ -19,6 +19,13 @@ async function main() {
   await (await registry.registerOrg(org1.address, "Bank One SOC")).wait();
   await (await registry.registerOrg(org2.address, "Bank Two SOC")).wait();
 
+  // Deployed LAST, so every address above stays the same on a fresh node. Minting only happens when ANCHOR_CASES=true.
+  const cases = await (await ethers.getContractFactory("CaseToken")).deploy(admin.address);
+  await cases.waitForDeployment();
+  const issuer = await cases.ISSUER_ROLE();
+  await (await cases.grantRole(issuer, org1.address)).wait();
+  await (await cases.grantRole(issuer, org2.address)).wait();
+
   const net = await ethers.provider.getNetwork();
   const out = {
     chainId: Number(net.chainId),
@@ -27,6 +34,7 @@ async function main() {
     CampaignRegistry: await campaigns.getAddress(),
     EvidenceAnchor: await evidence.getAddress(),
     Attestation: await attest.getAddress(),
+    CaseToken: await cases.getAddress(),
     orgs: {
       org1: { address: org1.address, name: "Bank One SOC" },
       org2: { address: org2.address, name: "Bank Two SOC" },

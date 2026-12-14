@@ -67,6 +67,9 @@ class Settings:
     decoy_unlinked_window_s: int = 3600
     # POST /hooks/canary is off unless this shared secret is set (compared in constant time)
     canary_webhook_secret: str = ""
+    # "true": after a confirmed bundle is signed, queue an ERC-721 case receipt (CaseToken.mintCase) for the anchor
+    # worker. Off by default. Only the bundle's Merkle root and the campaign id go on chain.
+    anchor_cases: str = "false"
 
 
 def _parse_env_file(path: Path) -> dict[str, str]:

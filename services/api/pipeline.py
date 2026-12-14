@@ -15,6 +15,7 @@ import sqlalchemy as sa
 from evidence.bundle import build_bundle
 from evidence.report import render_abuse_report
 from services.api import repo
+from services.config import SETTINGS
 from services.enrich.confirm import ConfirmResult
 from services.enrich.enrichers import Enrichment
 from services.enrich.fetch import FetchedPage
@@ -84,7 +85,8 @@ def prepare_bundle(domain_id: int, name: str, result: ConfirmResult, page: Fetch
 
 
 def insert_bundles(c: sa.Connection, prepared: list[PreparedBundle]) -> None:
-    """Four statements for any number of bundles: bundles, artifacts, reports (sent=false), anchor queue."""
+    """Four statements for any number of bundles: bundles, artifacts, reports (sent=false), anchor queue (a fifth,
+    the case-token queue entries, only with ANCHOR_CASES=true)."""
     if not prepared:
         return
     j = lambda v: json.dumps(v, default=str)  # noqa: E731
@@ -105,11 +107,16 @@ def insert_bundles(c: sa.Connection, prepared: list[PreparedBundle]) -> None:
         insert into abuse_reports (bundle_id, recipient, body)
         select x.b, x.r, x.body from jsonb_to_recordset(cast(:rows as jsonb)) as x(b uuid, r text, body text)"""),
         {"rows": j([{"b": p.bundle_id, "r": p.recipient, "body": p.report} for p in prepared])})
-    c.execute(sa.text("""
-        insert into anchor_queue (kind, payload)
-        select 'evidence', x.p from jsonb_to_recordset(cast(:rows as jsonb)) as x(p jsonb)"""),
-        {"rows": j([{"p": {"bundle_id": p.bundle_id, "bundle_root": p.bundle.root, "campaign_id": p.campaign_id}}
-                    for p in prepared])})
+    rows = j([{"p": {"bundle_id": p.bundle_id, "bundle_root": p.bundle.root, "campaign_id": p.campaign_id}}
+              for p in prepared])
+    for kind in ["evidence"] + (["case"] if cases_enabled() else []):   # case receipt: ANCHOR_CASES=true only
+        c.execute(sa.text("""
+            insert into anchor_queue (kind, payload)
+            select :k, x.p from jsonb_to_recordset(cast(:rows as jsonb)) as x(p jsonb)"""), {"k": kind, "rows": rows})
+
+
+def cases_enabled() -> bool:
+    return SETTINGS.anchor_cases.strip().lower() == "true"
 
 
 def make_bundle(c: sa.Connection, domain_id: int, name: str, result: ConfirmResult, page: FetchedPage | None,
