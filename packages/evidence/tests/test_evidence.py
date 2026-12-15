@@ -125,3 +125,49 @@ def test_verify_contents_matches_verify_bundle_and_a_simulated_tamper_fails(tmp_
     bad = verify_contents(flipped, b.root, b.signature, b.collector_pk, expected)
     assert not bad.valid and [f.artifact for f in bad.failures] == ["dom.html"]
     assert verify_bundle(b.dir, b.root, b.signature, b.collector_pk, expected).valid  # the files were never touched
+
+
+# ---- Part D: deception evidence files are ordinary leaves; old bundles are unaffected ------------------------------
+OLD = {"cert.pem": b"-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n", "dom.html": b"<html>kit</html>",
+       "headers.json": b'{"status": 200}', "screenshot.png": b"\x89PNG\r\n", "whois.json": b'{"registrar": "R"}'}
+# computed with the Merkle code as it was before decoy evidence existed: any change to the format breaks this
+OLD_ROOT = "05c15de5b814b8141ad2f02f0d3642be54177bba48c24b4586ee25a64c06a878"
+DECOY = b'[\n {\n  "id": 1,\n  "kind": "probe",\n  "path": "/.env",\n  "source_ip": "203.0.113.7"\n }\n]'
+
+
+def _spec_root(contents: dict[str, bytes]) -> str:
+    """The documented rule, written out independently: leaf = H(0x00||n||0x00||H(c)), node = H(0x01||l||r), leaves
+    sorted by name, an odd node promoted unchanged."""
+    h = lambda b: hashlib.sha256(b).digest()  # noqa: E731
+    level = [h(b"\x00" + n.encode() + b"\x00" + h(contents[n])) for n in sorted(contents)]
+    while len(level) > 1:
+        level = [h(b"\x01" + level[i] + level[i + 1]) for i in range(0, len(level) - 1, 2)] + (
+            [level[-1]] if len(level) % 2 else [])
+    return level[0].hex()
+
+
+def test_an_old_bundle_still_verifies_and_its_root_is_unchanged(tmp_path):
+    b = build_bundle(tmp_path, "old", OLD, SK)
+    assert b.root == OLD_ROOT == _spec_root(OLD)
+    r = verify_bundle(Path(b.dir), b.root, b.signature, b.collector_pk, {a.name: a.sha256 for a in b.artifacts})
+    assert r.valid and r.failures == []
+
+
+def test_decoy_events_is_one_more_leaf_under_the_same_rule(tmp_path):
+    b = build_bundle(tmp_path, "new", {**OLD, "decoy_events.json": DECOY}, SK)
+    assert b.root == _spec_root({**OLD, "decoy_events.json": DECOY}) != OLD_ROOT
+    assert [a.name for a in b.artifacts] == sorted([*OLD, "decoy_events.json"])
+
+
+@pytest.mark.parametrize("name", ["decoy_events.json", "honeytoken_events.json"])
+def test_one_flipped_byte_in_a_deception_file_changes_the_root_and_is_named(tmp_path, name):
+    b = build_bundle(tmp_path, "d", {**OLD, name: DECOY}, SK)
+    exp = {a.name: a.sha256 for a in b.artifacts}
+    p = Path(b.dir) / name
+    data = bytearray(p.read_bytes())
+    data[5] ^= 1
+    p.write_bytes(bytes(data))
+    r = verify_bundle(Path(b.dir), b.root, b.signature, b.collector_pk, exp)
+    assert not r.valid and not r.root_matches and r.signature_valid
+    assert [(f.artifact, f.reason) for f in r.failures] == [(name, "hash_mismatch")]
+    assert r.computed_root != b.root

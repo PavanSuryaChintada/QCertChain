@@ -47,6 +47,22 @@ class Signal:
     detail: str
     artifacts: tuple[str, ...] = ()   # what the signal rests on: "endpoint:<site>", "dom:<hash>", "favicon:<hash>"
 
+    @property
+    def delta(self) -> str:
+        """δ in eq. 2, the detector. For every page signal the detector IS the signal name."""
+        return self.name
+
+
+@dataclass
+class DetectorSignal(Signal):
+    """A signal from a detector that emits several signal names (services/enrich/deception.DETECTORS). Two of its
+    signals are one detector: they never pair with each other in eq. 2."""
+    detector: str = ""
+
+    @property
+    def delta(self) -> str:
+        return self.detector or self.name
+
 
 MAX_INSTANCES = 3  # per detector: a few distinct artifacts are enough to find an independent pairing
 
@@ -58,7 +74,7 @@ def independent_strong(signals: list[Signal]) -> int:
     best = 0
     for mask in range(1, 1 << len(strong)):
         pick = [s for i, s in enumerate(strong) if mask >> i & 1]
-        if len(pick) <= best or len({s.name for s in pick}) < len(pick):
+        if len(pick) <= best or len({s.delta for s in pick}) < len(pick):
             continue
         arts = [a for s in pick for a in set(s.artifacts)]
         if len(set(arts)) == len(arts):
@@ -72,11 +88,40 @@ class ConfirmResult:
     confidence: float
     signals: list[Signal] = field(default_factory=list)
     strong_count: int = 0
+    extra_artifacts: dict[str, bytes] = field(default_factory=dict)  # evidence files behind non-page signals
 
     def reasons(self) -> dict:
         """strong_count is the INDEPENDENT count (S3b); each signal lists the artifacts it rests on."""
         return {"verdict": self.verdict, "confidence": self.confidence, "strong_count": self.strong_count,
                 "signals": [{**s.__dict__, "artifacts": list(s.artifacts)} for s in self.signals]}
+
+
+def decide(signals: list[Signal]) -> tuple[Verdict, float, int]:
+    """Eq. 2, the one verdict rule: (verdict, confidence, independent strong count)."""
+    strong = independent_strong(signals)   # S3b: independent evidence, not a count of labels
+    moderate = sum(s.strength == "moderate" for s in signals)
+    weak = sum(s.strength == "weak" for s in signals)
+    if strong >= 2:
+        verdict: Verdict = "confirmed"
+    elif strong == 0 and moderate == 0:
+        verdict = "dismissed"  # weak-only (free CA, young domain) describes half the internet
+    else:
+        verdict = "candidate"  # insufficient evidence — still a candidate
+    confidence = round(min(0.99, 0.5 + 0.2 * strong + 0.08 * moderate + 0.02 * weak), 2) if signals else 0.0
+    return verdict, confidence, strong
+
+
+def with_signals(result: ConfirmResult, extra: list[Signal], artifacts: dict[str, bytes]) -> ConfirmResult:
+    """Add signals from outside the page (decoys, honey tokens) and decide AGAIN through the same gate. A page that
+    could not be assessed stays 'unreachable' (rechecked later): outside evidence never stands in for the page."""
+    if not extra:
+        return result
+    signals = [*result.signals, *extra]
+    if result.verdict == "unreachable":
+        return ConfirmResult("unreachable", result.confidence, signals, result.strong_count,
+                             {**result.extra_artifacts, **artifacts})
+    verdict, confidence, strong = decide(signals)
+    return ConfirmResult(verdict, confidence, signals, strong, {**result.extra_artifacts, **artifacts})
 
 
 def _host(url: str) -> str:
@@ -169,16 +214,7 @@ def analyze_page(page: FetchedPage, domain: str, brand: Brand | None, known_kits
     if issuer and issuer.lower().startswith(FREE_CAS):
         signals.append(Signal("issuer_is_free_ca", "weak", f"certificate issued by {issuer}"))
 
-    strong = independent_strong(signals)   # S3b: independent evidence, not a count of labels
-    moderate = sum(s.strength == "moderate" for s in signals)
-    weak = sum(s.strength == "weak" for s in signals)
-    if strong >= 2:
-        verdict: Verdict = "confirmed"
-    elif strong == 0 and moderate == 0:
-        verdict = "dismissed"  # weak-only (free CA, young domain) describes half the internet
-    else:
-        verdict = "candidate"  # insufficient evidence — still a candidate
-    confidence = round(min(0.99, 0.5 + 0.2 * strong + 0.08 * moderate + 0.02 * weak), 2) if signals else 0.0
+    verdict, confidence, strong = decide(signals)
     return ConfirmResult(verdict, confidence, signals, strong)
 
 

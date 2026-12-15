@@ -17,9 +17,9 @@ import sqlalchemy as sa
 from services.api.db import engine
 from services.config import SETTINGS
 
-IDEMPOTENT = ("AlreadyPublished", "AlreadyAnchored")
+IDEMPOTENT = ("AlreadyPublished", "AlreadyAnchored", "AlreadyMinted")
 EVENT_KIND = {"evidence": "evidence_anchored", "campaign": "campaign_published", "attest": "attested",
-              "corroborate": "corroborated"}
+              "corroborate": "corroborated", "case": "case_minted"}
 
 
 def _dispatch(c: sa.Connection, ledger, kind: str, p: dict, org_id: int, org: str) -> tuple[str, str]:
@@ -41,6 +41,11 @@ def _dispatch(c: sa.Connection, ledger, kind: str, p: dict, org_id: int, org: st
         return ledger.attest(p["subject_hash"], p["verdict"], as_org=org), p["subject_hash"]
     if kind == "corroborate":
         return ledger.corroborate(p["chain_campaign_id"], as_org=org), p["chain_campaign_id"]
+    if kind == "case":  # ERC-721 case receipt (ANCHOR_CASES=true): the bundle root and campaign id only
+        tx, token_id = ledger.mint_case(p["bundle_root"], p.get("campaign_id"), as_org=org)
+        c.execute(sa.text("""update evidence_bundles set case_token_id = :t, case_token_tx = coalesce(:tx, case_token_tx)
+                             where id = :b and org_id = :o"""), {"t": token_id, "tx": tx, "b": p["bundle_id"], "o": org_id})
+        return tx, p["bundle_id"]
     raise ValueError(f"unknown anchor kind {kind!r}")
 
 

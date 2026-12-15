@@ -3,7 +3,7 @@ import json
 
 from services.config import ROOT
 
-NAMES = ("OrgRegistry", "CampaignRegistry", "EvidenceAnchor", "Attestation")
+NAMES = ("OrgRegistry", "CampaignRegistry", "EvidenceAnchor", "Attestation", "CaseToken")
 out = ROOT / "contracts/abi"
 out.mkdir(exist_ok=True)
 for n in NAMES:

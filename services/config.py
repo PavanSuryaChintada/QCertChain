@@ -58,6 +58,18 @@ class Settings:
     # the one super admin, upserted by `python -m scripts.superadmin set` (never from argv)
     superadmin_email: str = ""
     superadmin_password: str = ""
+    # decoys (docs/decoy-and-honeytokens.md): the isolated decoys' JSON logs, read by services.decoy.ingest
+    decoy_log_dir: str = "data/decoy/events"
+    decoy_org: str = ""                 # whose verdicts decoy evidence feeds; empty = pipeline_org
+    decoy_retention_days: int = 30
+    # a probe from the domain's network block (/24, /48) within this many seconds of it becoming a candidate is a
+    # MODERATE signal (never strong). 0 = off.
+    decoy_unlinked_window_s: int = 3600
+    # POST /hooks/canary is off unless this shared secret is set (compared in constant time)
+    canary_webhook_secret: str = ""
+    # "true": after a confirmed bundle is signed, queue an ERC-721 case receipt (CaseToken.mintCase) for the anchor
+    # worker. Off by default. Only the bundle's Merkle root and the campaign id go on chain.
+    anchor_cases: str = "false"
 
 
 def _parse_env_file(path: Path) -> dict[str, str]:

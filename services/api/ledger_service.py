@@ -17,6 +17,7 @@ from web3.exceptions import ContractCustomError, ContractLogicError
 from services.config import ROOT
 
 CONTRACTS = ("OrgRegistry", "CampaignRegistry", "EvidenceAnchor", "Attestation")
+OPTIONAL = ("CaseToken",)   # deployed later: an older deployment file simply has no case tokens
 VERDICTS = ("confirmed", "dismissed", "disputed")  # Attestation.Verdict enum order
 
 
@@ -42,7 +43,8 @@ class Ledger:
         self.deploy = json.loads(Path(deploy_path).read_text(encoding="utf-8"))
         self.c = {}
         self._errors: dict[str, str] = {}
-        for name in CONTRACTS:
+        optional = tuple(n for n in OPTIONAL if n in self.deploy and (Path(abi_dir) / f"{n}.json").exists())
+        for name in CONTRACTS + optional:
             abi = json.loads((Path(abi_dir) / f"{name}.json").read_text(encoding="utf-8"))
             self.c[name] = self.w3.eth.contract(address=self.deploy[name], abi=abi)
             for e in abi:
@@ -131,6 +133,11 @@ class Ledger:
             self._send_from(self.admin, value_to=address, value_wei=fund_wei)
         if not self.is_registered(address):
             self._send_from(self.admin, self.c["OrgRegistry"].functions.registerOrg(address, name))
+        if "CaseToken" in self.c:  # a new organisation can mint case tokens for its own confirmed bundles
+            ct = self.c["CaseToken"]
+            role = ct.functions.ISSUER_ROLE().call()
+            if not ct.functions.hasRole(role, address).call():
+                self._send_from(self.admin, ct.functions.grantRole(role, address))
         self._names.pop(address, None)
 
     # ---- writes (called by the anchor worker only) -----------------------------------------------
@@ -149,6 +156,22 @@ class Ledger:
         fn = self.c["EvidenceAnchor"].functions.anchor(
             b32_id(bundle_id), b32_hex(root_hex), b32_id(campaign_id) if campaign_id else b"\x00" * 32)
         return self._send(fn, as_org)
+
+    def mint_case(self, root_hex: str, campaign_id: str | None, as_org: str) -> tuple[str | None, int]:
+        """ERC-721 case receipt for a confirmed bundle: the Merkle root and keccak256(campaign uuid), nothing else.
+        Held by the issuing org's own account. Idempotent: a root already minted returns (None, its token id)."""
+        if "CaseToken" not in self.c:
+            raise LedgerError("CaseToken is not deployed (contracts/deployments/localhost.json)")
+        acct = self.account(as_org)
+        if acct is None:
+            raise LedgerError(f"no private key configured for {as_org}")
+        ct, root = self.c["CaseToken"], b32_hex(root_hex)
+        existing = int(ct.functions.tokenOfRoot(root).call())
+        if existing:
+            return None, existing
+        tx = self._send(ct.functions.mintCase(acct.address, root, b32_id(campaign_id) if campaign_id else b"\x00" * 32),
+                        as_org)
+        return tx, int(ct.functions.tokenOfRoot(root).call())
 
     def attest(self, subject_hash_hex: str, verdict: str, as_org: str) -> str:
         return self._send(self.c["Attestation"].functions.attest(b32_hex(subject_hash_hex), VERDICTS.index(verdict)),

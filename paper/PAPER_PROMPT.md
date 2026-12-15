@@ -75,9 +75,10 @@ and slowly. Accuracy matters more than length or polish.
 7. **Nothing is sent.** Takedown requests and abuse reports are generated with evidence, never submitted. Say so
    once, clearly.
 8. **Only hashes on-chain.** No page content and no personal data go on the ledger; say so where the ledger appears.
-9. **Do not claim unbuilt features.** These are planned but not built: honey-token injection, the live takedown
-   drill, and visual brand matching. Do not present them as results. At most, mention them in one sentence of
-   Future Work.
+9. **Do not claim unbuilt features.** These are planned but not built: planting honey tokens in live phishing kits,
+   the live takedown drill, and visual brand matching. Do not present them as results. At most, mention them in one
+   sentence of Future Work. Decoys and honey tokens on our own decoys ARE built (`docs/decoy-and-honeytokens.md`),
+   but have no measured results: describe the mechanism and its place in eq. 2, never a detection rate.
 10. **No measured lead time.** We did not measure how much earlier we see a phishing domain than blocklists do
     (the attempt returned zero usable matches; text fix 14 in `INDEX.md`). The "before the email is sent" argument
     rests on how CT works (RFC 6962) and on cited studies. Do not present it as our measurement.

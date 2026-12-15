@@ -102,13 +102,20 @@ language sql immutable as $$
   select case when jsonb_typeof(sig->'artifacts') = 'array' then sig->'artifacts' else '[]'::jsonb end
 $$;
 
+-- δ in eq. 2: a signal's detector. Page signals carry none (their name is the detector); the deception detectors
+-- (services/enrich/deception.py) emit several names under one detector, so two of them never pair.
+create or replace function _detector(sig jsonb) returns text
+language sql immutable as $$
+  select coalesce(nullif(sig->>'detector', ''), sig->>'name')
+$$;
+
 create or replace function has_two_independent_strong(reasons jsonb) returns boolean
 language sql immutable as $$
   select exists (
     select 1
     from jsonb_array_elements(coalesce(reasons->'signals', '[]'::jsonb)) a,
          jsonb_array_elements(coalesce(reasons->'signals', '[]'::jsonb)) b
-    where a->>'strength' = 'strong' and b->>'strength' = 'strong' and a->>'name' < b->>'name'
+    where a->>'strength' = 'strong' and b->>'strength' = 'strong' and _detector(a) < _detector(b)
       and not exists (select 1 from jsonb_array_elements_text(_artifacts(a)) x
                       join jsonb_array_elements_text(_artifacts(b)) y on x = y))
 $$;
@@ -319,6 +326,19 @@ create table if not exists anchor_queue (
 );
 alter table anchor_queue add column if not exists next_attempt_at timestamptz default now();
 create index if not exists anchor_due_idx on anchor_queue (done, next_attempt_at);
+
+-- ERC-721 case receipts (contracts/CaseToken.sol), minted only when ANCHOR_CASES=true: the bundle root and the
+-- campaign id go on chain, nothing else.
+alter table evidence_bundles add column if not exists case_token_id bigint;
+alter table evidence_bundles add column if not exists case_token_tx text;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'ledger_events_kind_check'
+                 and pg_get_constraintdef(oid) like '%case_minted%') then
+    alter table ledger_events drop constraint if exists ledger_events_kind_check;
+    alter table ledger_events add constraint ledger_events_kind_check check (kind in
+      ('campaign_published','evidence_anchored','attested','corroborated','case_minted'));
+  end if;
+end $$;
 -- anchoring is NON-BLOCKING. If the chain is down, detection, clustering
 -- and interdiction all continue. Nothing in the critical path waits here.
 
@@ -571,6 +591,51 @@ create table if not exists public_endpoints (
 );
 
 -- ===============================================================
+-- DECOYS AND HONEY TOKENS  ·  docs/decoy-and-honeytokens.md
+-- Evidence only. A row here never confirms a domain by itself and never triggers an outbound action: the deception
+-- signals go through the same gate (has_two_independent_strong) as every page signal.
+-- ===============================================================
+create table if not exists honeytokens (
+  org_id       bigint not null default current_org() references organisations(id),
+  token_id     text primary key,                -- ht_<16 hex>
+  token_sha256 text not null unique,            -- SHA-256 of the plaintext; the plaintext is never stored
+  placement    text not null check (placement in ('fake_login_form_field','decoy_api_key','decoy_db_row','canarytoken')),
+  issued_route text,                            -- where it was planted, e.g. /.env.bak
+  domain_scope text,                            -- optional: the candidate domain this placement is about
+  created_at   timestamptz not null default now(),
+  constraint honeytokens_stores_a_hash_only check (token_sha256 ~ '^[0-9a-f]{64}$')
+);
+
+create table if not exists decoy_events (
+  id           bigserial primary key,
+  org_id       bigint not null default current_org() references organisations(id),
+  event_uid    text not null,                   -- per observation: re-ingesting a log never duplicates a row
+  source       text not null check (source in ('decoy_router','opencanary','canarytoken')),
+  kind         text not null check (kind in ('probe','honeytoken_used','canary_alert')),
+  occurred_at  timestamptz not null,
+  source_ip    inet,
+  user_agent   text,
+  method       text,
+  path         text,                            -- no query string
+  headers      jsonb,                           -- names + truncated values; credentials redacted at capture
+  body_sha256  text,                            -- a hash only: credentials sent in a body are never stored
+  token_id     text references honeytokens(token_id),
+  detail       jsonb,
+  ingested_at  timestamptz not null default now(),
+  constraint decoy_events_uid_key unique (org_id, event_uid),
+  constraint decoy_token_use_names_its_token check ((kind = 'honeytoken_used') = (token_id is not null))
+);
+create index if not exists decoy_ip_idx   on decoy_events (org_id, source_ip);
+create index if not exists decoy_path_idx on decoy_events (org_id, path);
+create index if not exists decoy_at_idx   on decoy_events (org_id, occurred_at desc);
+
+-- retention (DECOY_RETENTION_DAYS, default 30). Bundles keep their own copy of the events they rest on.
+create or replace function purge_decoy_events(keep_days int default 30) returns int language sql as $$
+  with gone as (delete from decoy_events where occurred_at < now() - make_interval(days => keep_days) returning 1)
+  select count(*)::int from gone
+$$;
+
+-- ===============================================================
 -- SUPABASE  ·  every public table is exposed through PostgREST to anyone
 -- holding the publishable key. RLS on with ZERO policies => the anon and
 -- authenticated roles can read and write nothing. The API connects as
@@ -595,13 +660,15 @@ grant select, insert, update, delete on all tables in schema public to qcc_app;
 grant usage, select on all sequences in schema public to qcc_app;
 revoke all on api_keys from qcc_app;          -- key material is read only by the auth step, before the role switch
 revoke insert, update, delete on organisations, certificates from qcc_app;
+revoke update on decoy_events, honeytokens from qcc_app;   -- observations are appended, never edited
 
 do $$
 declare t text;
 begin
   foreach t in array array['domain_verdicts','campaign_snapshots','enrichment','infra_nodes','graph_edges','campaigns','interdiction_plans',
                            'plan_targets','benchmarks','evidence_bundles','evidence_artifacts','abuse_reports',
-                           'email_analyses','known_kits','ledger_events','anchor_queue'] loop
+                           'email_analyses','known_kits','ledger_events','anchor_queue','decoy_events',
+                           'honeytokens'] loop
     execute format('drop policy if exists org_isolation on %I', t);
     execute format('create policy org_isolation on %I for all to qcc_app
                     using (org_id = current_org()) with check (org_id = current_org())', t);

@@ -52,6 +52,34 @@ function Screenshot({ path, alt }: { path: string; alt: string }) {
   return <img src={q.data} alt={alt} style={{ width: "100%", border: "1px solid var(--hairline)" }} />;
 }
 
+/** Decoy and honey-token events this verdict cites. Each is one signal at most: never a verdict on its own. */
+function DecoyEvidence({ domainId }: { domainId: number }) {
+  const q = useQuery({ queryKey: ["decoyEvents", domainId], queryFn: ({ signal }) => api.decoyEvents(domainId, signal), staleTime: 10000 });
+  return (
+    <section>
+      <h3 className="t-section">Decoy evidence</h3>
+      <p className="t-meta" style={{ marginBottom: 8 }}>Requests to our decoys and uses of our honey tokens. At most one of these counts toward the two strong signals.</p>
+      {q.isError ? <p className="t-meta">{errorCopy(toApiError(q.error), "the decoy events")}</p>
+        : !q.data ? <div style={{ height: 48, background: "var(--sunken)" }} aria-busy="true" />
+        : q.data.items.length === 0 ? <p className="t-meta">None found.</p> : (
+          <table className="kv">
+            <tbody>
+              {q.data.items.map((ev) => (
+                <tr key={ev.id}>
+                  <th scope="row" className="mono">{fmtDateTime(ev.occurred_at)}</th>
+                  <td>
+                    <span className="mono">{ev.source_ip ?? "–"} {ev.method ?? ""} {ev.path ?? ""}</span>
+                    <span className="t-meta" style={{ display: "block" }}>{sentence(ev.kind)}{ev.token_id && <> <span className="mono">{ev.token_id}</span></>}</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+    </section>
+  );
+}
+
 function Row({ k, children }: { k: string; children: React.ReactNode }) {
   return <tr><th scope="row">{k}</th><td>{children}</td></tr>;
 }
@@ -73,7 +101,13 @@ export function DomainBody({ d }: { d: D }) {
         <p className="t-meta" style={{ marginTop: 4 }}>
           Registrable domain <span className="mono">{d.etld1}</span>; source <span className="mono">{d.source}</span>; first seen <span className="mono">{fmtDateTime(d.first_seen)}</span>
         </p>
-        <div style={{ marginTop: 8 }}><StatusIndicator severity={sev.severity} label={sev.label} /></div>
+        <div style={{ marginTop: 8, display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap" }}>
+          <StatusIndicator severity={sev.severity} label={sev.label} />
+          {d.case_token_id != null && (
+            <span className="t-meta" data-testid="case-token">Case token <span className="mono">#{d.case_token_id}</span>
+              {d.case_token_tx && <> <HashDisplay value={d.case_token_tx} label="case token transaction" /></>}</span>
+          )}
+        </div>
         <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
           <Button size="sm" onClick={() => reconfirm.mutate()} disabled={reconfirm.isPending}>Re-check the page</Button>
           {d.campaign_id && <Link className="btn btn-sm" to={`/campaigns/${encodeURIComponent(d.campaign_id)}`}>Open campaign</Link>}
@@ -94,6 +128,7 @@ export function DomainBody({ d }: { d: D }) {
           </>
         ) : <p className="t-meta">Not checked yet. The page is fetched and checked once the domain reaches the confirmation queue.</p>}
       </section>
+      {c?.signals.some((s) => s.detector) && <DecoyEvidence domainId={d.id} />}
       {c?.screenshot_url && (
         <figure>
           <Screenshot path={c.screenshot_url} alt={`Screenshot of ${d.name} as fetched`} />

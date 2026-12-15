@@ -62,8 +62,9 @@ const STATUS = {
 it("architecture: every node is a link with status by shape and text, and edge counters are live", () => {
   renderWith(<ArchitectureDiagram status={STATUS} />);
   const links = screen.getAllByRole("link");
-  expect(links).toHaveLength(10);
+  expect(links).toHaveLength(11);
   expect(document.querySelector('[data-node="confirm"]')!.getAttribute("data-status")).toBe("degraded");
+  expect(document.querySelector('[data-node="decoys"]')!.getAttribute("data-status")).toBe("none");  // own network
   expect(document.querySelector('[data-node="ledger"]')!.getAttribute("data-status")).toBe("failed");
   expect(document.querySelector('[data-node="enrich"]')!.getAttribute("data-status")).toBe("none");
   expect(screen.getByText("1,204")).toBeInTheDocument();

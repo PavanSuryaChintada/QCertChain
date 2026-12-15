@@ -28,3 +28,6 @@ apps/console/dist
 contracts/artifacts
 contracts/cache
 contracts/typechain-types
+
+# decoys: bait plaintext and attacker logs (mounted at run time, never baked in)
+data/decoy

@@ -55,9 +55,9 @@ export const STEPS: TourStep[] = [
   },
   {
     id: "confirmed", route: () => "/queue?status=confirmed", target: "status-filter", title: "Confirmation needs evidence",
-    body: () => "A domain is confirmed only after its page is fetched and two independent strong signals are found, such as a cloned login form and credentials posted to a foreign site. The database rejects a confirmation with fewer.",
+    body: () => "A domain is confirmed only after its page is fetched and two independent strong signals are found, such as a cloned login form and credentials posted to a foreign site. A probe of our decoys or a replayed honey token can add one more, never confirm alone. The database rejects a confirmation with fewer.",
     missing: () => "The status filter is at the top of the queue.",
-    terms: ["confirmed", "strongSignal", "independent"],
+    terms: ["confirmed", "strongSignal", "independent", "decoy", "honeyToken"],
   },
   {
     id: "graph", route: campaign, target: "graph", title: "One operator, many domains",

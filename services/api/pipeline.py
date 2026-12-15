@@ -15,6 +15,7 @@ import sqlalchemy as sa
 from evidence.bundle import build_bundle
 from evidence.report import render_abuse_report
 from services.api import repo
+from services.config import SETTINGS
 from services.enrich.confirm import ConfirmResult
 from services.enrich.enrichers import Enrichment
 from services.enrich.fetch import FetchedPage
@@ -27,9 +28,16 @@ def _dump(v) -> bytes:
     return json.dumps(v, indent=1, default=str, ensure_ascii=False).encode("utf-8")
 
 
-def evidence_artifacts(page: FetchedPage | None, e: Enrichment, *, source: str) -> tuple[dict[str, bytes], bool]:
-    """BLOCKCHAIN.md §5 artifact set. Returns (artifacts, partial)."""
-    arts: dict[str, bytes] = {}
+# Evidence files a non-page signal may add (services/enrich/deception.py). Each is one more leaf under the same
+# Merkle rule; the existing artifacts are never replaced.
+EXTRA_ARTIFACTS = ("decoy_events.json", "honeytoken_events.json")
+
+
+def evidence_artifacts(page: FetchedPage | None, e: Enrichment, *, source: str,
+                       extra: dict[str, bytes] | None = None) -> tuple[dict[str, bytes], bool]:
+    """BLOCKCHAIN.md §5 artifact set, plus the deception evidence files when a deception signal fired.
+    Returns (artifacts, partial)."""
+    arts: dict[str, bytes] = {n: b for n, b in (extra or {}).items() if n in EXTRA_ARTIFACTS}
     if page is not None:
         arts["dom.html"] = page.html.encode("utf-8")
         arts["headers.json"] = _dump({"status": page.status, "final_url": page.final_url,
@@ -65,7 +73,7 @@ def prepare_bundle(domain_id: int, name: str, result: ConfirmResult, page: Fetch
                    signing_key_hex: str, source: str) -> PreparedBundle:
     """Write artifacts, build the Merkle root, sign it, render the (unsent) report. No database access."""
     bundle_id = str(uuid.uuid4())
-    arts, partial = evidence_artifacts(page, e, source=source)
+    arts, partial = evidence_artifacts(page, e, source=source, extra=result.extra_artifacts)
     b = build_bundle(Path(evidence_dir), bundle_id, arts, signing_key_hex, partial=partial)
     body = render_abuse_report(domain=name, recipient=e.abuse_email, bundle=b,
                                signals=[s.__dict__ for s in result.signals],
@@ -77,7 +85,8 @@ def prepare_bundle(domain_id: int, name: str, result: ConfirmResult, page: Fetch
 
 
 def insert_bundles(c: sa.Connection, prepared: list[PreparedBundle]) -> None:
-    """Four statements for any number of bundles: bundles, artifacts, reports (sent=false), anchor queue."""
+    """Four statements for any number of bundles: bundles, artifacts, reports (sent=false), anchor queue (a fifth,
+    the case-token queue entries, only with ANCHOR_CASES=true)."""
     if not prepared:
         return
     j = lambda v: json.dumps(v, default=str)  # noqa: E731
@@ -98,11 +107,16 @@ def insert_bundles(c: sa.Connection, prepared: list[PreparedBundle]) -> None:
         insert into abuse_reports (bundle_id, recipient, body)
         select x.b, x.r, x.body from jsonb_to_recordset(cast(:rows as jsonb)) as x(b uuid, r text, body text)"""),
         {"rows": j([{"b": p.bundle_id, "r": p.recipient, "body": p.report} for p in prepared])})
-    c.execute(sa.text("""
-        insert into anchor_queue (kind, payload)
-        select 'evidence', x.p from jsonb_to_recordset(cast(:rows as jsonb)) as x(p jsonb)"""),
-        {"rows": j([{"p": {"bundle_id": p.bundle_id, "bundle_root": p.bundle.root, "campaign_id": p.campaign_id}}
-                    for p in prepared])})
+    rows = j([{"p": {"bundle_id": p.bundle_id, "bundle_root": p.bundle.root, "campaign_id": p.campaign_id}}
+              for p in prepared])
+    for kind in ["evidence"] + (["case"] if cases_enabled() else []):   # case receipt: ANCHOR_CASES=true only
+        c.execute(sa.text("""
+            insert into anchor_queue (kind, payload)
+            select :k, x.p from jsonb_to_recordset(cast(:rows as jsonb)) as x(p jsonb)"""), {"k": kind, "rows": rows})
+
+
+def cases_enabled() -> bool:
+    return SETTINGS.anchor_cases.strip().lower() == "true"
 
 
 def make_bundle(c: sa.Connection, domain_id: int, name: str, result: ConfirmResult, page: FetchedPage | None,
