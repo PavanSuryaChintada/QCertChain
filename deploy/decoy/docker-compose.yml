@@ -2,7 +2,7 @@
 # or the database's network). Nothing here has a database URL, a Redis URL, a key or a .env file.
 #
 #   docker compose -f deploy/decoy/docker-compose.yml up -d --build              # decoy router + OpenCanary
-#   docker compose -f deploy/decoy/docker-compose.yml --profile demo run --rm attacker   # one probe + one token use
+#   docker compose -f deploy/decoy/docker-compose.yml --profile demo up attacker   # one probe, a bait read, one token use
 #
 # The only thing shared with the main stack is ../../data/decoy/events (append-only JSON logs), read on the main side
 # by `python -m services.decoy.ingest`. Honey-token hashes and the bait come in read-only from ../../data/decoy/config
@@ -50,9 +50,12 @@ services:
     profiles: [demo]
     image: curlimages/curl:8.11.1
     entrypoint: ["/bin/sh", "-c"]
-    command: ["curl -s -o /dev/null -w '%{http_code} /.env\\n' http://172.31.66.10:8080/.env; curl -s -o /dev/null -w '%{http_code} /api/v1/keys/list\\n' -H \"Authorization: Bearer $$DEMO_TOKEN\" http://172.31.66.10:8080/api/v1/keys/list"]
-    environment:
-      DEMO_TOKEN: ${DEMO_TOKEN:-}
+    # a prober's path: hit a decoy route, read the bait file, replay the API key found in it
+    command:
+      - |
+        curl -s -o /dev/null -w '%{http_code} /.env\n' http://172.31.66.10:8080/.env
+        T=$$(curl -s http://172.31.66.10:8080/.env.bak | sed -n 's/^PAYMENTS_API_KEY=//p')
+        curl -s -o /dev/null -w '%{http_code} /api/v1/keys/list\n' -H "Authorization: Bearer $$T" http://172.31.66.10:8080/api/v1/keys/list
     depends_on: [decoy]
     networks:
       decoy_net: {ipv4_address: 172.31.66.66}

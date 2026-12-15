@@ -57,11 +57,14 @@ def load_tokens(c: sa.Connection) -> list[TokenRecord]:
         sa.text("select token_id, token_sha256, placement, issued_route, domain_scope from honeytokens"))]
 
 
-def resolve_tokens(c: sa.Connection, events: list[DecoyEvent]) -> list[DecoyEvent]:
+def resolve_tokens(c: sa.Connection | None, events: list[DecoyEvent],
+                   records: list[TokenRecord] | None = None) -> list[DecoyEvent]:
     """The database decides which presented value is a honey token, not the decoy: each presented SHA-256 is matched
-    (constant time) against `honeytokens`. A decoy that claims a token the database does not know is downgraded."""
-    records = load_tokens(c) if any(e.detail.get("presented") or e.token_id or e.detail.get("claimed_token_id")
-                                    for e in events) else []
+    (constant time) against `honeytokens`. A decoy that claims a token the database does not know is downgraded.
+    `records` replaces the database lookup (the no-database demo)."""
+    if records is None:
+        records = load_tokens(c) if any(e.detail.get("presented") or e.token_id or e.detail.get("claimed_token_id")
+                                        for e in events) else []
     for e in events:
         hit = None
         for p in e.detail.get("presented") or []:

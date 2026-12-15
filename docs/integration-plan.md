@@ -118,8 +118,8 @@ verifies, and its root equals a fixed hex value computed with the code before th
 
 ## 6. Part E: ERC-721 case tokens
 
-`contracts/contracts/CaseToken.sol` (OpenZeppelin 5.7.0, pinned exactly; its ERC721 path requires `^0.8.24`, the
-compiler in `hardhat.config.ts`). `mintCase(to, evidenceRoot, campaignId) onlyRole(ISSUER_ROLE)`, non-transferable
+`contracts/contracts/CaseToken.sol` (OpenZeppelin 5.4.0, pinned exactly; 5.7.0 does not compile with this
+Hardhat config, see §9). `mintCase(to, evidenceRoot, campaignId) onlyRole(ISSUER_ROLE)`, non-transferable
 (`_update` reverts unless mint or burn), one token per root (`AlreadyMinted`), `tokenURI` = JSON with
 `evidenceRoot`, `campaignId`, `schema` only. `deploy.ts` deploys it last, so existing addresses do not move, and grants
 `ISSUER_ROLE` to org1 and org2. `ledger_service.Ledger.mint_case()`; anchor worker kind `case`; `evidence_bundles`
@@ -132,9 +132,13 @@ gains `case_token_id`, `case_token_tx`. `register_org()` also grants the issuer 
   and the result is re-decided through the same gate.
 * `services/api/routes/decoy.py` (new): `GET /decoy/events?ip=&path=&since=&domain_id=` and `GET /honeytokens/{id}`.
   Read-only, org-scoped, existing key auth. SQL lives in `services/api/repos/decoy.py`.
-* `DomainDetail` gains `case_token`. `SignalOut` gains `detector`.
+* `DomainDetail` gains `case_token_id` and `case_token_tx`. `SignalOut` gains `detector`. The events API never
+  returns `detail.presented` (for a real token that is the token's own hash).
 * Console `DomainDetail.tsx`: a "Decoy evidence" panel, fetched only when a deception signal is present, and a
-  "Case token" badge.
+  "Case token #N" label. The label is plain text: DESIGN.md forbids pills.
+* `scripts/demo_decoy_flow.py`: probe, bait read, token replay, gate twice, signed bundle. `--no-docker` runs the
+  same decoy app in-process with no database. The Docker path now uses `compose up attacker`, not `run`, because
+  `run` may not honour the attacker's fixed IP.
 
 ## 8. Not done in this task
 

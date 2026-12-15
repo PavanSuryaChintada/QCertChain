@@ -100,3 +100,17 @@ async def test_router_lines_round_trip_through_the_ingest_normaliser(tmp_path):
         await c.get("/.env")
     [ev] = to_events("decoy_router", events(tmp_path))
     assert ev.path == "/.env" and ev.source_ip == TEST_IP and ev.kind == "probe"
+
+
+def test_the_decoy_has_no_way_to_call_out():
+    """No outbound calls from the decoy: its code imports no network client (the Docker network is internal too)."""
+    import ast
+    from pathlib import Path
+    clients = {"httpx", "requests", "urllib.request", "http.client", "socket", "smtplib", "aiohttp", "web3", "redis",
+               "sqlalchemy", "psycopg"}
+    for f in ("services/decoy/app.py", "services/decoy/events.py", "services/honeytoken/__init__.py"):
+        tree = ast.parse(Path(f).read_text(encoding="utf-8"))
+        mods = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)} | \
+               {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
+        assert not {m for m in mods if m and m.split(".")[0] in {c.split(".")[0] for c in clients}
+                    and m != "urllib.parse"}, f
