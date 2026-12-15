@@ -15,10 +15,10 @@ export interface HelpEntry {
 const HELP_ENTRIES = {
   "/": {
     title: "Architecture",
-    terms: ["ct", "statusSquare", "triage"],
+    terms: ["ct", "statusSquare", "triage", "decoy", "honeyToken"],
     what: "The whole pipeline on one diagram, from the certificate stream to the console, with each stage's live status.",
     read: [
-      { label: "Boxes", text: "Dashed grey boxes are inputs, white boxes are pipeline stages, and boxes with a thick left edge store records. Click a box to open its page." },
+      { label: "Boxes", text: "Dashed grey boxes are inputs, white boxes are pipeline stages, and boxes with a thick left edge store records. Click a box to open its page. Decoys run in their own isolated network, so their box never reports a status here." },
       { label: "Status squares", text: "Filled means ok, half-filled degraded, crossed and grey failed, hollow no report yet. Failed is grey on purpose: a failing system is not a threat." },
       { label: "Figures on the arrows", text: "Certificates per second entering triage, candidates per hour leaving it, and confirmations per hour leaving confirmation." },
       { label: "The three panels", text: "Three positions the database itself enforces: nothing is ever sent, two strong signals are needed to confirm, and only hashes go on chain." },
@@ -28,12 +28,13 @@ const HELP_ENTRIES = {
   },
   "/queue": {
     title: "Live queue",
-    terms: ["candidate", "confirmed", "score", "brandToken", "homograph", "tld", "source"],
+    terms: ["candidate", "confirmed", "score", "brandToken", "homograph", "tld", "source", "decoy", "honeyToken", "caseToken"],
     what: "Every domain triage has nominated, from the certificate stream and from links in analysed emails. It opens on confirmed domains; Candidates and All show what triage nominated, newest first.",
     read: [
       { label: "Status filter", text: "All, candidates, confirmed or dismissed, with a count on each. A candidate is suspicious, not verified." },
       { label: "Triage score", text: "Hover it for the breakdown: the brand it imitates, keywords, the top-level domain and confusable characters. Above the threshold, a name becomes a candidate." },
       { label: "Rows", text: "Click a row, or press Enter on it, to open the domain: why triage nominated it, what enrichment found, and the confirmation signals." },
+      { label: "Decoy evidence", text: "Shown in a domain only when its verdict cites a decoy or honey-token hit: when, from which address, and which path. These hits count as one strong signal at most. A case token number appears beside the status when the case was minted on the chain." },
       { label: "New rows", text: "While the pointer is over the table, new rows wait behind a bar so the list does not move under you. Click the bar to show them." },
     ],
     data: "Candidates from the certificate stream and from links in analysed emails, refreshed every five seconds.",
@@ -77,7 +78,7 @@ const HELP_ENTRIES = {
     terms: ["artifact", "fileHash", "merkleRoot", "signature", "anchored", "abuseReport", "route"],
     what: "Everything kept for one confirmed domain, how it is sealed against tampering, and the abuse report generated from it.",
     read: [
-      { label: "Bundle contents", text: "Each artifact (screenshot, page, certificate, DNS and WHOIS records) with its SHA-256 hash and size." },
+      { label: "Bundle contents", text: "Each artifact (screenshot, page, certificate, DNS and WHOIS records, and decoy or honey-token records when they were used) with its SHA-256 hash and size." },
       { label: "Merkle tree", text: "The artifact hashes combined in pairs up to a single root, which is signed with Ed25519." },
       { label: "Verify", text: "Recomputes the root from the stored bytes, checks the signature and compares the root with the copy anchored on the chain. Tamper flips one byte in memory to show the check failing; the stored evidence is never touched. Restore undoes it." },
       { label: "Attestations", text: "Which organisations confirmed or disputed this evidence on the chain." },
@@ -149,7 +150,7 @@ const HELP_ENTRIES = {
     terms: ["ct", "triage", "strongSignal", "merkleRoot", "iocRoot", "kitHash"],
     what: "How QCertChain works and why it is built this way, on one page.",
     read: [
-      { label: "Sections", text: "The problem, the five stages, choosing the takedowns, evidence, the shared ledger, organisations, how it is served, and what it does not do." },
+      { label: "Sections", text: "The problem, the five stages with decoys and honey tokens, choosing the takedowns, evidence, the shared ledger, organisations, how it is served, and what it does not do." },
       { label: "Diagram", text: "The same pipeline diagram as the Architecture page, without live status." },
     ],
     data: "A written description. Live figures are on the Metrics page.",
