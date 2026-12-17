@@ -23,3 +23,9 @@ it("worstStatus picks the worst component", () => {
   expect(s.worstStatus(sys({ ct: "ok", triage: "degraded" }))).toBe("degraded");
   expect(s.worstStatus(sys({ ct: "failed", triage: "degraded" }))).toBe("failed");
 });
+
+it("componentStatus reports none for a missing component", () => {
+  expect(s.componentStatus(undefined, "ct")).toBe("none");
+  expect(s.componentStatus(sys({ ct: "ok" }), "ledger")).toBe("none");
+  expect(s.componentStatus(sys({ ct: "ok" }), "ct")).toBe("ok");
+});
