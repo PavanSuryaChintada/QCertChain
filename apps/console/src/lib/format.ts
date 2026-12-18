@@ -52,6 +52,7 @@ export function fmtDuration(seconds: number | null | undefined): string {
   return `${fmtNum(s / 86400, 1)} days`;
 }
 
+/** Elapsed milliseconds: seconds up to two minutes, whole minutes after. Negative clamps to 0. */
 export function fmtAgo(ms: number): string {
   const s = Math.max(0, Math.round(ms / 1000));
   return s < 120 ? `${s}s` : `${Math.round(s / 60)} min`;
