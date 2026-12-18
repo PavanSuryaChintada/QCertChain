@@ -7,6 +7,7 @@ and run through the REAL confirmation rules — the verdicts are computed, not a
 """
 from __future__ import annotations
 
+import os
 import random
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -65,7 +66,7 @@ def render_screenshots(pages: list[FetchedPage]) -> None:
     """Render each confirmed seed page's kit HTML to a PNG, in-process and offline (set_content, no network): a
     faithful picture of the dom.html already in the bundle, not a fabricated image. Best-effort — if Playwright or
     its browser is unavailable, pages keep screenshot=None and the bundle stays screenshot-less, exactly as before."""
-    if not pages:
+    if not pages or os.getenv("QCC_SEED_SCREENSHOTS", "1") != "1":
         return
     try:
         from playwright.sync_api import sync_playwright

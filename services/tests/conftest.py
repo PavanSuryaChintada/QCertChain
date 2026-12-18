@@ -8,6 +8,10 @@ from services.config import SETTINGS
 
 TEST_URL = os.environ.get("TEST_DATABASE_URL", SETTINGS.test_database_url)
 
+# Seed screenshots render via Playwright; skip it in tests so the suite stays fast and seed bundles
+# behave exactly as before (no screenshot.png artifact). Production/demo seeding leaves it on.
+os.environ.setdefault("QCC_SEED_SCREENSHOTS", "0")
+
 
 @pytest.fixture(scope="session")
 def db_engine():
