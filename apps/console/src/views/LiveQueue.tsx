@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api, type CandidateItem, type CandidateCounts, type Page, type TriageReasons } from "../lib/api";
 import { fmtNum, fmtTime, sentence } from "../lib/format";
@@ -128,6 +128,34 @@ export function LiveQueuePage() {
   const rows = [...held.shown, ...extra.filter((r) => !ids.has(r.id))];
   const nextCursor = older && older.filter === filter ? older.cursor : q.data?.next_cursor ?? null;
 
+  // Confirmed view: group by campaign so one operator's linked domains sit together. Rows sharing a # are the
+  // same campaign (shared hosting, nameservers, kit); the # opens that campaign's graph.
+  const confirmedView = filter === "confirmed";
+  const display = useMemo(() => {
+    if (!confirmedView) return rows;
+    return [...rows].sort((a, b) => {
+      const ca = a.campaign_id ?? "~", cb = b.campaign_id ?? "~";  // null campaign sorts last
+      return ca < cb ? -1 : ca > cb ? 1 : new Date(b.first_seen).getTime() - new Date(a.first_seen).getTime();
+    });
+  }, [rows, confirmedView]);
+  const campLabel = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const r of display) if (r.campaign_id && !m.has(r.campaign_id)) m.set(r.campaign_id, m.size + 1);
+    return m;
+  }, [display]);
+  const campaignCount = campLabel.size;
+  const columns = useMemo<Column<CandidateItem>[]>(() => {
+    if (!confirmedView) return COLUMNS;
+    const campaign: Column<CandidateItem> = {
+      key: "campaign", header: "Campaign", width: 104,
+      render: (r) => r.campaign_id
+        ? <Link to={`/campaigns/${encodeURIComponent(r.campaign_id)}`} className="link mono" onClick={(e) => e.stopPropagation()}>#{campLabel.get(r.campaign_id)}</Link>
+        : <span className="ink-3">–</span>,
+      title: (r) => (r.campaign_id ? `Campaign #${campLabel.get(r.campaign_id)} — open its graph` : "not yet in a campaign"),
+    };
+    return [COLUMNS[0], COLUMNS[1], campaign, ...COLUMNS.slice(2)];  // after Time, Domain
+  }, [confirmedView, campLabel]);
+
   const loadOlder = async () => {
     if (!nextCursor) return;
     try {
@@ -180,17 +208,24 @@ export function LiveQueuePage() {
         state={q.state}
         what="the live queue"
         onRetry={() => q.query.refetch()}
-        skeleton={<SkeletonRows columns={COLUMNS.map((x) => x.width)} rows={25} density="compact" />}
+        skeleton={<SkeletonRows columns={columns.map((x) => x.width)} rows={25} density="compact" />}
         empty={filter === "all"
           ? "No domains yet. Candidates appear here as the certificate stream is triaged; if the stream is down, System health says why."
           : `No ${sentence(filter).toLowerCase()} domains yet.`}
       >
         {() => (
           <>
+            {confirmedView && rows.length > 0 && (
+              <p className="t-meta" style={{ marginBottom: 8 }}>
+                {campaignCount === 1
+                  ? "All confirmed domains here belong to one campaign — the same operator's linked infrastructure. Open # to see the graph."
+                  : `Grouped into ${campaignCount} campaigns. Rows sharing a # are one operator's linked infrastructure; open # to see the graph.`}
+              </p>
+            )}
             <div data-tour="queue"><Table<CandidateItem>
               label="Live queue"
-              columns={COLUMNS}
-              rows={rows}
+              columns={columns}
+              rows={display}
               rowKey={(r) => r.id}
               density="compact"
               selectedKey={domainId ? Number(domainId) : null}
