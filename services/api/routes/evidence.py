@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse
 from evidence.bundle import verify_contents
 from evidence.merkle import leaf_hash, merkle_levels
 from services.api.deps import Scope, get_ledger, get_scope
-from services.api.models import EvidenceOut, ReportOut, VerifyOut
+from services.api.models import EvidenceOut, ReportOut, ReportStatusIn, ReportStatusOut, VerifyOut
 from services.api.repos import evidence as repo_evidence
 
 router = APIRouter()
@@ -103,4 +103,16 @@ def report(bundle_id: str, s: Scope = Depends(get_scope)):
     if r is None:
         raise HTTPException(404, f"no report for bundle {bundle_id}")
     assert r["sent"] is False  # the schema forbids anything else; this is belt and braces
-    return {"bundle_id": bundle_id, "recipient": r["recipient"], "body": r["body"], "generated_at": r["created_at"]}
+    return {"bundle_id": bundle_id, "recipient": r["recipient"], "body": r["body"],
+            "filing_status": r["filing_status"], "generated_at": r["created_at"]}
+
+
+@router.post("/evidence/{bundle_id}/report/status", response_model=ReportStatusOut)
+def set_report_status(bundle_id: str, body: ReportStatusIn, s: Scope = Depends(get_scope)):
+    """Record the filing step a human took with the packet (ready -> filed -> acknowledged). Writes a workflow
+    state only; nothing is transmitted and `sent` stays false (CLAUDE.md §2.1). Read-only demo keys get 405
+    (enforced in deps). Another org's bundle has no report here, so it is a 404."""
+    st = repo_evidence.set_filing_status(s, bundle_id, body.status)
+    if st is None:
+        raise HTTPException(404, f"no report for bundle {bundle_id}")
+    return {"bundle_id": bundle_id, "filing_status": st}

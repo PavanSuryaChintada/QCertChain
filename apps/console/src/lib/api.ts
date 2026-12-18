@@ -189,7 +189,8 @@ export interface VerifyResult {
   disputed: boolean;
   simulated_tamper: string | null;
 }
-export interface Report { bundle_id: string; recipient: string | null; format: string; body: string; generated_at: string }
+export type FilingStatus = "ready" | "filed" | "acknowledged";
+export interface Report { bundle_id: string; recipient: string | null; format: string; body: string; filing_status: FilingStatus; generated_at: string }
 
 // ---------- email ----------
 export interface EmailAnalysis {
@@ -402,6 +403,8 @@ export const api = {
   verify: (id: string, tamper?: string | null, signal?: AbortSignal) =>
     get<VerifyResult>(`/evidence/${encodeURIComponent(id)}/verify${qs({ tamper: tamper ?? undefined })}`, signal),
   report: (id: string, signal?: AbortSignal) => get<Report>(`/evidence/${encodeURIComponent(id)}/report`, signal),
+  setReportStatus: (id: string, status: FilingStatus) =>
+    post<{ bundle_id: string; filing_status: FilingStatus }>(`/evidence/${encodeURIComponent(id)}/report/status`, { status }),
   /** Binary artifacts (the screenshot) need the key too, so they are fetched, not linked. */
   artifactBlobUrl: async (path: string) => {
     const r = await apiFetch(path);

@@ -1,7 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { api, toApiError, type ApiError, type Evidence, type EvidenceSummary, type VerifyResult } from "../lib/api";
+import { api, toApiError, type ApiError, type Evidence, type EvidenceSummary, type FilingStatus, type Report, type VerifyResult } from "../lib/api";
 import { fmtDateTime, fmtInt, sentence, truncateHash } from "../lib/format";
 import { POLL_MS, useLiveQuery } from "../lib/viewState";
 import { Table, type Column } from "../components/Table";
@@ -161,15 +161,78 @@ function Attestations({ r }: { r: VerifyResult }) {
   );
 }
 
+const FILING_STEPS: { key: FilingStatus; label: string }[] = [
+  { key: "ready", label: "Ready to file" },
+  { key: "filed", label: "Filed" },
+  { key: "acknowledged", label: "Acknowledged" },
+];
+
+/** The filing workflow as a left-to-right flow; the current step is emphasised. A human-recorded state only. */
+function FilingFlow({ status }: { status: FilingStatus }) {
+  const idx = FILING_STEPS.findIndex((s) => s.key === status);
+  return (
+    <span aria-label={`Filing status: ${status}`}>
+      {FILING_STEPS.map((s, i) => (
+        <span key={s.key}>
+          {i > 0 && <span className="ink-3"> → </span>}
+          <span className={i <= idx ? undefined : "ink-3"} style={i === idx ? { fontWeight: 600, color: "var(--ink)" } : undefined}>{s.label}</span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** The end of the pipeline: the generated, ready-to-file abuse report, its destination, and the filing status an
+ *  analyst records by hand. QCertChain transmits nothing — the status is a workflow state, not a send. */
+function ReportPacket({ bundleId }: { bundleId: string }) {
+  const qc = useQueryClient();
+  const [showBody, setShowBody] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const report = useQuery({ queryKey: ["report", bundleId], queryFn: () => api.report(bundleId), staleTime: Infinity });
+  const setStatus = useMutation({
+    mutationFn: (s: FilingStatus) => api.setReportStatus(bundleId, s),
+    onSuccess: (r) => qc.setQueryData(["report", bundleId],
+      (old: Report | undefined) => (old ? { ...old, filing_status: r.filing_status } : old)),
+  });
+  const copy = async () => {
+    if (!report.data) return;
+    try { await navigator.clipboard.writeText(report.data.body); setCopied(true); setTimeout(() => setCopied(false), 1500); }
+    catch { /* clipboard blocked (no permission): "Show report" is the fallback */ }
+  };
+  const d = report.data;
+  return (
+    <Section id="sec-report" tour="report" title="Takedown packet">
+      <p className="t-meta">Generated and ready to file. QCertChain never submits — a human files it with the destination below, and the status here records what they did.</p>
+      {report.isError ? <p className="ink-2" style={{ marginTop: 8 }}>{errorCopy(toApiError(report.error), "the report")}</p>
+        : !d ? <div style={{ height: 96, marginTop: 8, background: "var(--sunken)" }} aria-busy="true" />
+        : (
+          <>
+            <table className="kv" style={{ marginTop: 12 }}><tbody>
+              <tr><th scope="row">Destination</th><td className="mono">{d.recipient ?? <span className="ink-3">registrar / host abuse desk — none resolved</span>}</td></tr>
+              <tr><th scope="row">Status</th><td><FilingFlow status={d.filing_status} /></td></tr>
+            </tbody></table>
+            <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
+              <Button size="sm" onClick={copy}>{copied ? "Copied" : "Copy report"}</Button>
+              <Button size="sm" onClick={() => setShowBody((v) => !v)}>{showBody ? "Hide report" : "Show report"}</Button>
+              {d.filing_status === "ready" && <Button size="sm" onClick={() => setStatus.mutate("filed")} disabled={setStatus.isPending}>Mark filed</Button>}
+              {d.filing_status === "filed" && <Button size="sm" onClick={() => setStatus.mutate("acknowledged")} disabled={setStatus.isPending}>Mark acknowledged</Button>}
+              {d.filing_status !== "ready" && <Button size="sm" variant="ghost" onClick={() => setStatus.mutate("ready")} disabled={setStatus.isPending}>Reset to ready</Button>}
+            </div>
+            {setStatus.isError && <p className="ink-2" style={{ marginTop: 8 }}>{errorCopy(toApiError(setStatus.error), "the filing status")}</p>}
+            {showBody && <pre className="code" style={{ marginTop: 12, maxHeight: 360, whiteSpace: "pre-wrap" }}>{d.body}</pre>}
+          </>
+        )}
+    </Section>
+  );
+}
+
 export function EvidenceBody({ b, initial }: { b: Evidence; initial: VerifyResult | undefined }) {
   const [result, setResult] = useState<VerifyResult | null>(null);
   const [busy, setBusy] = useState<"verify" | "tamper" | null>(null);
   const [err, setErr] = useState<ApiError | null>(null);
   const [target, setTarget] = useState(b.artifacts[0]?.name ?? "");
-  const [showReport, setShowReport] = useState(false);
   const ctrl = useRef<AbortController | null>(null);
   useEffect(() => () => ctrl.current?.abort(), []);
-  const report = useQuery({ queryKey: ["report", b.id], queryFn: () => api.report(b.id), enabled: showReport, staleTime: Infinity });
 
   const run = async (tamper: string | null) => {
     ctrl.current?.abort();
@@ -243,12 +306,7 @@ export function EvidenceBody({ b, initial }: { b: Evidence; initial: VerifyResul
       <Section id="sec-attest" title="Attestations">
         {result ?? initial ? <Attestations r={(result ?? initial)!} /> : <p className="t-meta">Attestations load with the verification.</p>}
       </Section>
-      <Section id="sec-report" tour="report" title="Abuse report" aside={<Button size="sm" onClick={() => setShowReport((v) => !v)}>{showReport ? "Hide report" : "Show report"}</Button>}>
-        <p className="t-meta">Generated for review. Never sent: QCertChain does not submit takedown requests.</p>
-        {showReport && (report.isError ? <p className="ink-2" style={{ marginTop: 8 }}>{errorCopy(toApiError(report.error), "the report")}</p>
-          : report.data ? <pre className="code" style={{ marginTop: 8, maxHeight: 360, whiteSpace: "pre-wrap" }}>{report.data.body}</pre>
-          : <div style={{ height: 96, marginTop: 8, background: "var(--sunken)" }} aria-busy="true" />)}
-      </Section>
+      <ReportPacket bundleId={b.id} />
     </>
   );
 }

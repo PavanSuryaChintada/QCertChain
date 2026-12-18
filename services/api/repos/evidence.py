@@ -42,7 +42,22 @@ def latest_report(s: Scope, bundle_id: str) -> dict | None:
         uuid.UUID(bundle_id)
     except ValueError:
         return None
-    r = s.conn.execute(sa.text("""select recipient, body, created_at, sent from abuse_reports
+    r = s.conn.execute(sa.text("""select recipient, body, created_at, sent, filing_status from abuse_reports
                                   where bundle_id = :id and org_id = :org order by created_at desc limit 1"""),
                        {"id": bundle_id, "org": s.org_id}).mappings().one_or_none()
     return dict(r) if r else None
+
+
+def set_filing_status(s: Scope, bundle_id: str, status: str) -> str | None:
+    """Record what an analyst did with the generated packet off-platform. Never touches `sent`: the system still
+    transmits nothing (CLAUDE.md §2.1). Updates the newest report for this org's bundle; returns the new status or
+    None if there is no such report."""
+    try:
+        uuid.UUID(bundle_id)
+    except ValueError:
+        return None
+    row = s.conn.execute(sa.text("""update abuse_reports set filing_status = :st
+        where id = (select id from abuse_reports where bundle_id = :id and org_id = :org
+                    order by created_at desc limit 1)
+        returning filing_status"""), {"st": status, "id": bundle_id, "org": s.org_id}).scalar_one_or_none()
+    return row

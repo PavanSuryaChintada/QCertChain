@@ -142,6 +142,18 @@ def test_report_never_sent(api, seeded):
     assert rep["sent"] is False and rep["format"] == "markdown" and "not sent" in rep["body"]
 
 
+def test_report_filing_status_tracked_but_never_sent(api, seeded):
+    """The filing step is a human-recorded workflow state (ready -> filed -> acknowledged), never a transmission:
+    `sent` stays false and 'sent' is not even a valid status."""
+    _, bid = _bundle(api)
+    assert api.get(f"/evidence/{bid}/report").json()["filing_status"] == "ready"
+    r = api.post(f"/evidence/{bid}/report/status", json={"status": "filed"})
+    assert r.status_code == 200 and r.json()["filing_status"] == "filed"
+    rep = api.get(f"/evidence/{bid}/report").json()
+    assert rep["filing_status"] == "filed" and rep["sent"] is False
+    assert api.post(f"/evidence/{bid}/report/status", json={"status": "sent"}).status_code == 422
+
+
 def test_stream_mode_switch_and_state(api):
     """Switching the SHARED ingest is a platform action: admin key only."""
     admin = api.as_("admin")

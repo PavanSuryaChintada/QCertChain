@@ -322,7 +322,18 @@ class ReportOut(BaseModel):
     format: Literal["markdown"] = "markdown"
     body: str
     sent: Literal[False] = False
+    filing_status: Literal["ready", "filed", "acknowledged"] = "ready"
     generated_at: datetime
+
+
+class ReportStatusIn(BaseModel):
+    # A human-recorded filing step, NOT a transmission (`sent` stays false). See CLAUDE.md §2.1.
+    status: Literal["ready", "filed", "acknowledged"]
+
+
+class ReportStatusOut(BaseModel):
+    bundle_id: str
+    filing_status: Literal["ready", "filed", "acknowledged"]
 
 
 # ---- ops / seed ------------------------------------------------------------------------------------

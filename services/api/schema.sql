@@ -289,6 +289,9 @@ create table if not exists abuse_reports (
   created_at timestamptz default now(),
   sent       boolean default false check (sent = false)   -- enforced: never true
 );
+-- Human-recorded filing workflow (R3 status tracking). NOT a transmission: `sent` stays false forever; this only
+-- records what an analyst did with the generated packet off-platform. See CLAUDE.md §2.1.
+alter table abuse_reports add column if not exists filing_status text not null default 'ready';
 
 -- ===============================================================
 -- LEDGER MIRROR  ·  local index of on-chain state
