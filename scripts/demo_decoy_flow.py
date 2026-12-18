@@ -2,6 +2,13 @@
 
     PYTHONPATH=. python -m scripts.demo_decoy_flow               decoy in Docker (deploy/decoy, isolated network)
     PYTHONPATH=. python -m scripts.demo_decoy_flow --no-docker   the same decoy app in-process (no Docker, no database)
+    PYTHONPATH=. python -m scripts.demo_decoy_flow --live        the same story on the REAL database the console reads
+    PYTHONPATH=. python -m scripts.demo_decoy_flow --live --no-docker
+
+--live seeds one look-alike domain (reserved .example name, source=seed, hosted on the prober's address) whose page
+gives ONE strong signal, so it stays a candidate. Then: a honey token is minted for it, the decoy is probed, the decoy
+ingester stores the events, and the domain is re-decided through the same gate with that deception evidence. It ends
+confirmed, with a sealed bundle (decoy files included) queued for the ledger and, with ANCHOR_CASES, a case token.
 
 What it shows: a prober from 172.31.66.66 hits /.env, reads the bait file /.env.bak and replays the API key it found.
 The demo ASSUMES the candidate domain resolves to that same IP (the "linked infrastructure" case). The gate then runs
@@ -20,7 +27,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import nacl.signing
@@ -37,7 +44,7 @@ from services.honeytoken import mint
 from services.honeytoken.cli import write_decoy_config
 from services.ingest.brands import load_brands
 
-DOMAIN = "icici-verify-kyc.top"
+DOMAIN = "icici-verify-kyc.example"   # RFC 2606 reserved: a demo never names a real domain
 PROBER_IP = "172.31.66.66"
 COMPOSE = ["docker", "compose", "-f", str(ROOT / "deploy/decoy/docker-compose.yml")]
 KIT_PAGE = ROOT / "services/tests/fixtures/kit_a.html"
@@ -75,10 +82,96 @@ def page(html: str) -> FetchedPage:
                        favicon=None, scripts=[], via="httpx")
 
 
+def live(no_docker: bool) -> int:
+    import sqlalchemy as sa
+
+    from scripts.demo_stack import demo_env
+    from services.api import pipeline, repo
+    from services.api.db import org_transaction
+    from services.api.seed import COLLECTOR, render_page
+    from services.decoy.ingest import _org_id, run_once
+    from services.enrich import deception
+    from services.enrich.fingerprint import kit_hash
+    from services.honeytoken.cli import store
+    from services.ingest.triage import triage
+
+    if demo_env():  # ANCHOR_CASES not set explicitly: the demo shows case tokens, as the demo stack does
+        pipeline.SETTINGS = dataclasses.replace(pipeline.SETTINGS, anchor_cases="true")
+    slug = SETTINGS.decoy_org or SETTINGS.pipeline_org
+    org = _org_id(slug)
+    icici = next(b for b in load_brands(SETTINGS.brands_file).brands if b.name == "ICICI Bank")
+    now = datetime.now(timezone.utc)
+    keep = dict(evidence_dir=SETTINGS.evidence_dir, signing_key_hex=SETTINGS.collector_private_key, source="seed")
+
+    with org_transaction(org) as c:
+        n = 1 + c.execute(sa.text("select count(*) from org_domains where name like 'icici-kyc-decoy-%.example'")).scalar()
+        name = f"icici-kyc-decoy-{n}.example"
+        # a kit nobody has seen yet (its tag structure grows with n): the page alone gives ONE strong signal
+        html = render_page(icici.sector, brand=icici.name, bg="#ffffff", accent="#b02a30", slug="icici",
+                           tagline="Secure", collector=COLLECTOR, ref=f"decoy-{n}").replace(
+            "</body>", '<div class="notice">' + "<p>Session expires soon.</p>" * n + "</div></body>")
+        pg = FetchedPage(f"https://{name}/", f"https://{name}/login", 200, html, {"x-qcertchain-seed": "synthetic"},
+                         [f"https://{name}/"], None, None, [], "httpx")
+        e = Enrichment(ip_addresses=[PROBER_IP], country="ZZ", registrar="Registrar Decoy (seed)",
+                       registered_at=now - timedelta(days=2), dom_hash=kit_hash(html), cert_issuer="Let's Encrypt",
+                       partial=True, errors={"seed": "synthetic: decoy demo, hosted on the prober's address"})
+        t = triage(name)
+        d, _ = repo.upsert_candidate(c, name=name, etld1=t.etld1, cert_id=None, triage=t, source="seed",
+                                     ct_seen_at=now, private=True)   # this org's own demo domain (row-level security)
+        before = analyze_page(pg, name, icici, repo.known_kits(c), {}, e.registered_at, e.cert_issuer, now=now)
+        pipeline.persist_result(c, d, name, before, pg, e, **keep)
+        plaintext, rec = mint("decoy_api_key", domain_scope=name)
+        store(c, rec)
+    print(f"1. Seeded {name} (domain {d}, org {slug}, source=seed) on {PROBER_IP}. Page check alone: "
+          f"{before.verdict}, {before.strong_count} strong signal")
+    write_decoy_config(ROOT / "data/decoy/config", rec, plaintext)
+    print(f"2. Honey token {rec.token_id} minted for it and planted in the decoy's {rec.issued_route}; only its "
+          f"SHA-256 is in the database")
+
+    log_dir = ROOT / SETTINGS.decoy_log_dir
+    log_dir.mkdir(parents=True, exist_ok=True)
+    print(f"3. Probing the decoy from {PROBER_IP} ({'in-process' if no_docker else 'Docker, isolated network'})")
+    if no_docker:
+        probe_in_process(log_dir / "decoy.jsonl", ROOT / "data/decoy/config")
+    else:
+        probe_in_docker()
+
+    stats = run_once(log_dir, ROOT / "data/decoy/state/offsets.json", org)  # the running ingester may get there first
+    for _ in range(30):
+        with org_transaction(org) as c:
+            used = c.execute(sa.text("select count(*) from decoy_events where token_id = :t"),
+                             {"t": rec.token_id}).scalar()
+        if used:
+            break
+        time.sleep(1)
+    print(f"4. Decoy ingester: {stats}; uses of {rec.token_id} stored: {used}")
+    if not used:
+        print("   no honey-token use reached the database; stopping")
+        return 1
+
+    with org_transaction(org) as c:
+        sigs, arts = deception.signals_for(c, d, name, e.ip_addresses, e.dom_hash)
+        after = with_signals(analyze_page(pg, name, icici, repo.known_kits(c), {}, e.registered_at, e.cert_issuer,
+                                          now=now), sigs, arts)
+        bundle = pipeline.persist_result(c, d, name, after, pg, e, **keep)
+        root = c.execute(sa.text("select bundle_root from evidence_bundles where id = cast(:b as uuid)"),
+                         {"b": bundle}).scalar() if bundle else None
+    print(f"5. Deception signals: " + ", ".join(f"{s.detector}/{s.name} ({s.strength})" for s in sigs))
+    print(f"   Gate with the deception evidence: {after.verdict}, {after.strong_count} independent strong signals")
+    if bundle:
+        print(f"6. Evidence bundle {bundle} (decoy files included), root {root}; queued for the ledger"
+              + (" with a case token" if pipeline.cases_enabled() else ""))
+    print(f"   Console (signed in as {slug}): /queue?status=all&domain={d}   API: GET /honeytokens/{rec.token_id}")
+    return 0 if before.verdict != "confirmed" and after.verdict == "confirmed" else 1
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--no-docker", action="store_true", help="run the decoy app in-process instead of in Docker")
+    ap.add_argument("--live", action="store_true", help="run on the configured database (what the console shows)")
     a = ap.parse_args()
+    if a.live:
+        return live(a.no_docker)
 
     work = Path(tempfile.mkdtemp(prefix="qcc-decoy-demo-"))
     plaintext, rec = mint("decoy_api_key", domain_scope=DOMAIN)
