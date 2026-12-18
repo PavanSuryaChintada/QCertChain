@@ -234,6 +234,19 @@ export function EvidenceBody({ b, initial }: { b: Evidence; initial: VerifyResul
   const ctrl = useRef<AbortController | null>(null);
   useEffect(() => () => ctrl.current?.abort(), []);
 
+  // Open an artifact (screenshot, dom.html, a JSON) in a new tab. The bytes are fetched with the key and handed
+  // over as a blob URL, so a plain browser GET (which has no key → 401) is never needed. Open the tab inside the
+  // click so the browser does not treat it as a pop-up.
+  const openArtifact = async (path: string) => {
+    const w = window.open("", "_blank");
+    try {
+      const url = await api.artifactBlobUrl(path);
+      if (w) w.location.href = url; else window.open(url, "_blank");
+    } catch {
+      w?.close();
+    }
+  };
+
   const run = async (tamper: string | null) => {
     ctrl.current?.abort();
     const c = new AbortController();
@@ -280,7 +293,10 @@ export function EvidenceBody({ b, initial }: { b: Evidence; initial: VerifyResul
             <tbody>
               {b.artifacts.map((a) => (
                 <tr key={a.name} data-testid={`artifact-${a.name}`}>
-                  <td className="mono" title={a.name}>{a.name}</td>
+                  <td className="mono">
+                    <button type="button" className="link" style={{ font: "inherit" }}
+                            onClick={() => openArtifact(a.url)} title={`Open ${a.name} in a new tab`}>{a.name}</button>
+                  </td>
                   <td><HashDisplay value={a.sha256} label={`${a.name} hash`} /></td>
                   <td className="num mono">{a.size_bytes === null ? "–" : fmtInt(a.size_bytes)}</td>
                   <td>{result ? <SystemIndicator status={failingNames.has(a.name) ? "failed" : "ok"} label={failingNames.has(a.name) ? "Fail" : "Pass"} /> : <span className="ink-3">{"–"}</span>}</td>
