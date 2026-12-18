@@ -8,6 +8,7 @@ import { discoverApiUrl, shouldDiscover } from "./lib/apiUrl";
 import { KeyGate } from "./layout/KeyGate";
 import { ToastProvider } from "./components/Toast";
 import { TourProvider } from "./tour/TourProvider";
+import { I18nProvider } from "./lib/i18n";
 import "./styles/app.css";
 
 // Stale-while-revalidate everywhere; polling is opt-in per query and pauses while the tab is hidden.
@@ -20,13 +21,15 @@ const root = ReactDOM.createRoot(document.getElementById("root")!);
   <React.StrictMode>
     <QueryClientProvider client={qc}>
       <BrowserRouter>
-        <ToastProvider>
-          <TourProvider>
-            <KeyGate>
-              <App />
-            </KeyGate>
-          </TourProvider>
-        </ToastProvider>
+        <I18nProvider>
+          <ToastProvider>
+            <TourProvider>
+              <KeyGate>
+                <App />
+              </KeyGate>
+            </TourProvider>
+          </ToastProvider>
+        </I18nProvider>
       </BrowserRouter>
     </QueryClientProvider>
   </React.StrictMode>,

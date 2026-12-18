@@ -1,20 +1,21 @@
 import { NavLink } from "react-router-dom";
 import { setKey } from "../lib/auth";
 import { useStatus } from "../lib/status";
+import { useT } from "../lib/i18n";
 import { Button } from "../components/Button";
 
 export const NAV = [
-  { to: "/", label: "Architecture", end: true },
-  { to: "/tour", label: "How it works" },
-  { to: "/technical", label: "Technical approach" },
-  { to: "/queue", label: "Live queue" },
-  { to: "/campaigns", label: "Campaigns" },
-  { to: "/evidence", label: "Evidence" },
-  { to: "/email", label: "Email analyzer" },
-  { to: "/ledger", label: "Ledger" },
-  { to: "/metrics", label: "Metrics" },
-  { to: "/health", label: "System health" },
-  { to: "/ops", label: "Ops log" },
+  { to: "/", label: "Architecture", tkey: "nav.overview", end: true },
+  { to: "/tour", label: "How it works", tkey: "nav.tour" },
+  { to: "/technical", label: "Technical approach", tkey: "nav.technical" },
+  { to: "/queue", label: "Live queue", tkey: "nav.queue" },
+  { to: "/campaigns", label: "Campaigns", tkey: "nav.campaigns" },
+  { to: "/evidence", label: "Evidence", tkey: "nav.evidence" },
+  { to: "/email", label: "Email analyzer", tkey: "nav.email" },
+  { to: "/ledger", label: "Ledger", tkey: "nav.ledger" },
+  { to: "/metrics", label: "Metrics", tkey: "nav.metrics" },
+  { to: "/health", label: "System health", tkey: "nav.health" },
+  { to: "/ops", label: "Ops log", tkey: "nav.ops" },
 ];
 
 const KEY_KIND = { org: "Organisation key", demo: "Demo key (read-only)", admin: "Admin key", superadmin: "Super admin session" } as const;
@@ -44,12 +45,13 @@ export function OrgIndicator() {
 }
 
 export function LeftRail() {
+  const { t } = useT();
   return (
     <aside className="rail">
       <OrgIndicator />
       <nav aria-label="Pages" style={{ paddingTop: 8 }}>
         {NAV.map((n) => (
-          <NavLink key={n.to} to={n.to} end={n.end} className="nav-link">{n.label}</NavLink>
+          <NavLink key={n.to} to={n.to} end={n.end} className="nav-link">{t(n.tkey)}</NavLink>
         ))}
       </nav>
       <p className="t-meta" style={{ marginTop: "auto", padding: 16 }}>QCertChain</p>

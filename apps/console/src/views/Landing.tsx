@@ -2,6 +2,7 @@ import { useRef, useState, type CSSProperties, type FormEvent, type ReactNode } 
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Button } from "../components/Button";
+import { LanguageSwitcher } from "../components/LanguageSwitcher";
 import { Drawer } from "../components/Drawer";
 import { HashDisplay } from "../components/HashDisplay";
 import { LandingIcon } from "../components/LandingIcons";
@@ -51,6 +52,20 @@ function LiveLog({ feed }: { feed: PublicFeed }) {
                 <span className="ct-name">{r.name}</span>
                 <span className="ct-chip ct-chip-candidate">candidate</span>
                 <span className="ct-why">suspicious, not verified</span>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+      {feed.campaigns && feed.campaigns.length > 0 && (
+        <>
+          <p className="ct-log-sub">Active campaigns</p>
+          <ol className="ct-log-rows">
+            {feed.campaigns.slice(0, 5).map((c, i) => (
+              <li key={c.id} className="ct-row ct-confirmed" style={{ "--i": i } as CSSProperties}>
+                <span className="ct-name">{c.brands.join(", ") || "unattributed"}</span>
+                <span className="ct-chip ct-chip-confirmed">{c.domain_count} domains</span>
+                <span className="ct-why">one coordinated campaign</span>
               </li>
             ))}
           </ol>
@@ -311,6 +326,7 @@ export function LandingPage({ tourNote = false, signinNote = false }: { tourNote
           <Link to="/technical" className="link">Technical approach</Link>
         </nav>
         <div style={{ marginLeft: "auto", display: "flex", gap: 8, alignItems: "center" }}>
+          <LanguageSwitcher />
           <Button size="sm" onClick={() => setOpen("access")}>Request access</Button>
           <Button size="sm" variant="primary" onClick={() => setOpen("signin")}>Sign in</Button>
           <HelpButton entryKey="signin" />

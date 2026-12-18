@@ -4,6 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { api, toApiError, type DomainDetail as D, type Signal } from "../lib/api";
 import { fmtDateTime, sentence } from "../lib/format";
 import { domainSeverity } from "../lib/status";
+import { useT } from "../lib/i18n";
 import { useLiveQuery } from "../lib/viewState";
 import { Drawer } from "../components/Drawer";
 import { StatusIndicator } from "../components/StatusIndicator";
@@ -116,6 +117,7 @@ function AuditTrail({ d }: { d: D }) {
 
 export function DomainBody({ d }: { d: D }) {
   const toast = useToast();
+  const { t } = useT();
   const sev = domainSeverity(d.status);
   const c = d.confirmation;
   const e = d.enrichment;
@@ -132,7 +134,7 @@ export function DomainBody({ d }: { d: D }) {
           Registrable domain <span className="mono">{d.etld1}</span>; source <span className="mono">{d.source}</span>; first seen <span className="mono">{fmtDateTime(d.first_seen)}</span>
         </p>
         <div style={{ marginTop: 8, display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap" }}>
-          <StatusIndicator severity={sev.severity} label={sev.label} />
+          <StatusIndicator severity={sev.severity} label={t("status." + d.status)} />
           {d.triage.score != null && (
             <span className="t-meta">Triage score <span className="t-data mono" style={{ color: "var(--ink)" }}>{d.triage.score.toFixed(2)}</span> / threshold <span className="mono">{d.triage.threshold.toFixed(2)}</span></span>
           )}

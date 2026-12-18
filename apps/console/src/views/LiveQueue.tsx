@@ -14,6 +14,7 @@ import { PageHeader } from "../components/Page";
 import { Button } from "../components/Button";
 import { StreamRail } from "../layout/StreamRail";
 import { useToast } from "../components/Toast";
+import { speak, useT } from "../lib/i18n";
 
 type Filter = "all" | "candidate" | "confirmed" | "dismissed";
 const FILTERS: Filter[] = ["all", "candidate", "confirmed", "dismissed"];
@@ -41,15 +42,19 @@ function SignalsCell({ r }: { r: CandidateItem }) {
   return <span className="ink-3" title="Not in the list response; hover the score to load the breakdown">{"–"}</span>;
 }
 
-const COLUMNS: Column<CandidateItem>[] = [
-  { key: "time", header: "Time", width: 88, mono: true, render: (r) => fmtTime(r.first_seen), title: (r) => r.first_seen },
-  { key: "domain", header: "Domain", mono: true, render: (r) => r.name, title: (r) => r.name },
-  { key: "brand", header: "Brand matched", width: 112, render: (r) => r.brand_matched ?? <span className="ink-3">None</span>, title: (r) => r.brand_matched ?? "" },
-  { key: "score", header: "Triage score", width: 96, align: "right", render: (r) => <ScoreBreakdown score={r.triage_score} reasons={r.triage_reasons} domainId={r.id} /> },
-  { key: "signals", header: "Signals", width: 152, render: (r) => <SignalsCell r={r} /> },
-  { key: "source", header: "Source", width: 64, mono: true, render: (r) => sourceLabel(r.source) },
-  { key: "status", header: "Status", width: 192, render: (r) => { const s = domainSeverity(r.status); return <StatusIndicator severity={s.severity} label={s.label} />; } },
-];
+type T = (key: string, vars?: Record<string, string | number>) => string;
+
+function makeColumns(t: T): Column<CandidateItem>[] {
+  return [
+    { key: "time", header: t("col.time"), width: 88, mono: true, render: (r) => fmtTime(r.first_seen), title: (r) => r.first_seen },
+    { key: "domain", header: t("col.domain"), mono: true, render: (r) => r.name, title: (r) => r.name },
+    { key: "brand", header: t("col.brand"), width: 112, render: (r) => r.brand_matched ?? <span className="ink-3">None</span>, title: (r) => r.brand_matched ?? "" },
+    { key: "score", header: t("col.triageScore"), width: 96, align: "right", render: (r) => <ScoreBreakdown score={r.triage_score} reasons={r.triage_reasons} domainId={r.id} /> },
+    { key: "signals", header: t("col.signals"), width: 152, render: (r) => <SignalsCell r={r} /> },
+    { key: "source", header: t("col.source"), width: 64, mono: true, render: (r) => sourceLabel(r.source) },
+    { key: "status", header: t("col.status"), width: 192, render: (r) => { const s = domainSeverity(r.status); return <StatusIndicator severity={s.severity} label={t("status." + r.status)} />; } },
+  ];
+}
 
 /** Keyed row diffing: never reorder under the pointer or while a row is open; queue new rows behind a bar. */
 export function useHeldRows(incoming: CandidateItem[] | undefined, hold: boolean, resetKey: string) {
@@ -100,6 +105,8 @@ export function useHeldRows(incoming: CandidateItem[] | undefined, hold: boolean
 export function LiveQueuePage() {
   const [params, setParams] = useSearchParams();
   const toast = useToast();
+  const { t, lang } = useT();
+  const [voice, setVoice] = useState(false);
   const raw = params.get("status");
   const filter: Filter = FILTERS.includes(raw as Filter) ? (raw as Filter) : DEFAULT_FILTER;
   // spec 2026-10-09 §5: an organisation sees its own sector first ("other": every sector)
@@ -144,17 +151,18 @@ export function LiveQueuePage() {
     return m;
   }, [display]);
   const campaignCount = campLabel.size;
+  const base = useMemo(() => makeColumns(t), [t]);
   const columns = useMemo<Column<CandidateItem>[]>(() => {
-    if (!confirmedView) return COLUMNS;
+    if (!confirmedView) return base;
     const campaign: Column<CandidateItem> = {
-      key: "campaign", header: "Campaign", width: 104,
+      key: "campaign", header: t("col.campaign"), width: 104,
       render: (r) => r.campaign_id
         ? <Link to={`/campaigns/${encodeURIComponent(r.campaign_id)}`} className="link mono" onClick={(e) => e.stopPropagation()}>#{campLabel.get(r.campaign_id)}</Link>
         : <span className="ink-3">–</span>,
       title: (r) => (r.campaign_id ? `Campaign #${campLabel.get(r.campaign_id)} — open its graph` : "not yet in a campaign"),
     };
-    return [COLUMNS[0], COLUMNS[1], campaign, ...COLUMNS.slice(2)];  // after Time, Domain
-  }, [confirmedView, campLabel]);
+    return [base[0], base[1], campaign, ...base.slice(2)];  // after Time, Domain
+  }, [confirmedView, campLabel, base, t]);
 
   const loadOlder = async () => {
     if (!nextCursor) return;
@@ -178,22 +186,36 @@ export function LiveQueuePage() {
   };
   const c = counts.data;
 
+  // Voice cue (R5): announce aloud when the confirmed count rises, in the chosen language. The toggle is the user
+  // gesture browsers require before speech; off by default so nothing speaks unprompted.
+  const prevConfirmed = useRef<number | null>(null);
+  useEffect(() => {
+    const n = counts.data?.confirmed;
+    if (n == null) return;
+    if (voice && prevConfirmed.current != null && n > prevConfirmed.current) speak(t("alert.confirmed"), lang);
+    prevConfirmed.current = n;
+  }, [counts.data?.confirmed, voice, lang, t]);
+
   return (
     <div>
       <PageHeader
-        title="Live queue"
-        meta="Nominated by triage from CT and email links. Refreshes every 5s."
+        title={t("queue.title")}
+        meta={t("queue.meta")}
         actions={<div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          <Button size="sm" aria-pressed={voice} onClick={() => { setVoice((v) => !v); if (!voice) speak(t("alert.confirmed"), lang); }}
+                  title="Read new confirmed-domain alerts aloud in the chosen language">
+            {voice ? t("voice.on") : t("voice.off")}
+          </Button>
           <div data-tour="status-filter">
           <SegmentedControl<Filter>
-            label="Filter by status"
+            label={t("queue.filterLabel")}
             value={filter}
             onChange={setFilter}
             segments={[
-              { value: "all", label: "All", count: c ? c.all : null },
-              { value: "candidate", label: "Candidates", count: c ? c.candidate : null },
-              { value: "confirmed", label: "Confirmed", count: c ? c.confirmed : null },
-              { value: "dismissed", label: "Dismissed", count: c ? c.dismissed : null },
+              { value: "all", label: t("queue.filter.all"), count: c ? c.all : null },
+              { value: "candidate", label: t("queue.filter.candidate"), count: c ? c.candidate : null },
+              { value: "confirmed", label: t("queue.filter.confirmed"), count: c ? c.confirmed : null },
+              { value: "dismissed", label: t("queue.filter.dismissed"), count: c ? c.dismissed : null },
             ]}
           /></div>
         </div>}
@@ -201,7 +223,7 @@ export function LiveQueuePage() {
       {held.newCount > 0 && (
         <button type="button" className="btn btn-ghost" onClick={held.applyPending}
                 style={{ width: "100%", justifyContent: "flex-start", background: "var(--action-weak)", marginBottom: 8 }}>
-          {held.newCount} new - click to apply
+          {t("queue.newApply", { n: held.newCount })}
         </button>
       )}
       <ViewStateView
@@ -217,9 +239,7 @@ export function LiveQueuePage() {
           <>
             {confirmedView && rows.length > 0 && (
               <p className="t-meta" style={{ marginBottom: 8 }}>
-                {campaignCount === 1
-                  ? "All confirmed domains here belong to one campaign — the same operator's linked infrastructure. Open # to see the graph."
-                  : `Grouped into ${campaignCount} campaigns. Rows sharing a # are one operator's linked infrastructure; open # to see the graph.`}
+                {campaignCount === 1 ? t("queue.oneCampaign") : t("queue.nCampaigns", { n: campaignCount })}
               </p>
             )}
             <div data-tour="queue"><Table<CandidateItem>
@@ -237,8 +257,8 @@ export function LiveQueuePage() {
               onPointerInside={setPointerIn}
             /></div>
             <div style={{ display: "flex", gap: 12, alignItems: "center", marginTop: 8 }}>
-              <span className="t-meta">{rows.length} rows</span>
-              {nextCursor && <Button size="sm" onClick={loadOlder}>Load older</Button>}
+              <span className="t-meta">{t("queue.rows", { n: rows.length })}</span>
+              {nextCursor && <Button size="sm" onClick={loadOlder}>{t("queue.loadOlder")}</Button>}
             </div>
           </>
         )}
