@@ -175,6 +175,13 @@ export function DomainBody({ d }: { d: D }) {
           {d.evidence_bundle_id && <Link className="btn btn-sm" to={`/evidence/${encodeURIComponent(d.evidence_bundle_id)}`}>Open evidence</Link>}
         </div>
       </div>
+      {c?.screenshot_url && (
+        <figure style={{ margin: 0 }}>
+          <h3 className="t-section">Screenshot</h3>
+          <p className="t-meta" style={{ marginBottom: 8 }}>The suspicious page as our gate fetched it — captured and observed only; no form was touched.</p>
+          <Screenshot path={c.screenshot_url} alt={`Screenshot of ${d.name} as fetched`} />
+        </figure>
+      )}
       <AuditTrail d={d} />
       <section>
         <h3 className="t-section">Triage reasons</h3>
@@ -191,12 +198,6 @@ export function DomainBody({ d }: { d: D }) {
         ) : <p className="t-meta">Not checked yet. The page is fetched and checked once the domain reaches the confirmation queue.</p>}
       </section>
       {c?.signals.some((s) => s.detector) && <DecoyEvidence domainId={d.id} />}
-      {c?.screenshot_url && (
-        <figure>
-          <Screenshot path={c.screenshot_url} alt={`Screenshot of ${d.name} as fetched`} />
-          <figcaption className="t-meta" style={{ marginTop: 4 }}>Captured page. Fetched and observed only; no form was touched.</figcaption>
-        </figure>
-      )}
       <section>
         <h3 className="t-section">Enrichment</h3>
         {e ? (

@@ -68,7 +68,7 @@ it("Sign in accepts the super admin only, and says so when the password is wrong
   mockApi();
   home();
   fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
-  const form = screen.getByRole("dialog", { name: "Super admin sign-in" });
+  const form = screen.getByRole("dialog", { name: "Sign in" });
   fireEvent.change(within(form).getByLabelText("Email"), { target: { value: "super@gmail.com" } });
   fireEvent.change(within(form).getByLabelText("Password"), { target: { value: "wrong" } });
   fireEvent.click(within(form).getByRole("button", { name: "Sign in as super admin" }));

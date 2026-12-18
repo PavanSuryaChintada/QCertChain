@@ -215,6 +215,28 @@ function TryTheConsole() {
   );
 }
 
+/** One-click sample logins: every organisation's read-only key, each a single button. The fastest way in for a
+ *  judge — click and you are in that organisation's console (you can look, never change). */
+function SampleLogins() {
+  const orgs = useQuery({ queryKey: ["public-orgs"], queryFn: ({ signal }) => api.publicOrgs(signal), retry: false });
+  const list = (orgs.data ?? []).filter((o) => o.demo_key);
+  return (
+    <div data-testid="sample-logins">
+      <p className="t-label">Sample logins</p>
+      <p className="prose ink-2" style={{ marginTop: 4 }}>Click an organisation to open its console, read-only. Nothing to type.</p>
+      {orgs.isLoading && <p className="t-meta" style={{ marginTop: 12 }}>Loading organisations</p>}
+      {orgs.error && <p className="t-meta" style={{ marginTop: 12 }}>The list is unavailable right now ({toApiError(orgs.error).problem.title}).</p>}
+      <div style={{ display: "grid", gap: 8, marginTop: 12 }}>
+        {list.map((o) => (
+          <Button key={o.slug} variant="primary" iconLabel={`Open ${o.name} (read-only)`} onClick={() => setKey(o.demo_key!)}>
+            Open {o.name}
+          </Button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function SuperAdminSignIn() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -349,7 +371,12 @@ export function LandingPage({ tourNote = false, signinNote = false }: { tourNote
           </div>
         </footer>
       </main>
-      <Drawer open={open === "signin"} title="Super admin sign-in" onClose={() => setOpen(null)}><SuperAdminSignIn /></Drawer>
+      <Drawer open={open === "signin"} title="Sign in" onClose={() => setOpen(null)}>
+        <SampleLogins />
+        <div style={{ borderTop: "1px solid var(--hairline-firm)", margin: "24px 0 16px" }} />
+        <p className="t-label">Platform super admin</p>
+        <SuperAdminSignIn />
+      </Drawer>
       <Drawer open={open === "access"} title="Request access" onClose={() => setOpen(null)}><RequestAccess /></Drawer>
     </>
   );
