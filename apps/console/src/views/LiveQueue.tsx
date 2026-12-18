@@ -237,6 +237,12 @@ export function LiveQueuePage() {
       >
         {() => (
           <>
+            {filter === "candidate" && rows.length > 0 && (
+              <p className="t-meta" style={{ marginBottom: 8 }}>{t("queue.candidateNote")}</p>
+            )}
+            {filter === "dismissed" && rows.length > 0 && (
+              <p className="t-meta" style={{ marginBottom: 8 }}>{t("queue.dismissedNote")}</p>
+            )}
             {confirmedView && rows.length > 0 && (
               <p className="t-meta" style={{ marginBottom: 8 }}>
                 {campaignCount === 1 ? t("queue.oneCampaign") : t("queue.nCampaigns", { n: campaignCount })}

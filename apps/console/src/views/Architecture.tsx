@@ -179,6 +179,41 @@ function StepByStep() {
   );
 }
 
+/** Where the pipeline scales and where it does not — the honest throughput story for a technical reviewer. */
+function Scaling() {
+  return (
+    <section className="panel panel-body" style={{ marginTop: 24 }} aria-labelledby="arch-scale">
+      <h2 id="arch-scale" className="t-section">How it scales</h2>
+      <p className="prose ink-2" style={{ marginTop: 8 }}>
+        The pipeline is a funnel, and the stages are decoupled by a queue, so each scales on its own. The wide, cheap
+        end runs on the whole firehose; the narrow, expensive end runs only on what survives it. The complexity is not
+        the bottleneck — one specific stage is.
+      </p>
+      <ol className="arch-steps">
+        <li className="arch-step">
+          <p className="arch-step-title">Triage carries the firehose</p>
+          <p className="prose ink-2">A pure-maths name score at under 2 ms each handles the ~200,000 certificates a
+            minute and passes only the suspects downstream — a tiny fraction of the stream. This stage is not the
+            bottleneck.</p>
+        </li>
+        <li className="arch-step">
+          <p className="arch-step-title">The confirmation gate is the bottleneck</p>
+          <p className="prose ink-2">Confirming a candidate renders its page in a headless browser — seconds of CPU
+            and memory each. That is the stage that would strain under a surge, not the shape of the pipeline.</p>
+        </li>
+        <li className="arch-step">
+          <p className="arch-step-title">How the gate scales — built in, and next</p>
+          <p className="prose ink-2">Built in: the confirmation workers are stateless behind the Redis queue, so
+            adding workers raises throughput linearly, and the triage threshold is a load valve — raise it to shed
+            candidate volume, trading a little recall for speed. Next: pool and reuse browsers instead of launching one
+            per page, and confirm one representative per campaign (a 400-domain kit shares its infrastructure) instead
+            of every domain.</p>
+        </li>
+      </ol>
+    </section>
+  );
+}
+
 export function ArchitecturePage() {
   const { state, data, query } = useStatus();
   return (
@@ -199,6 +234,7 @@ export function ArchitecturePage() {
         ))}
       </div>
       <StepByStep />
+      <Scaling />
     </div>
   );
 }
