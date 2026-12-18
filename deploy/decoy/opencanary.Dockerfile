@@ -6,4 +6,6 @@ RUN pip install --no-cache-dir opencanary==0.9.10
 RUN useradd --uid 10001 --create-home canary
 USER 10001
 WORKDIR /home/canary
-CMD ["opencanaryd", "--dev"]
+# the opencanaryd launcher needs sudo when not root; this is its --dev command, run unprivileged with the pid file in
+# /tmp (the only writable path)
+CMD ["twistd", "-noy", "/usr/local/bin/opencanary.tac", "--pidfile", "/tmp/opencanaryd.pid", "--rundir", "/tmp"]
