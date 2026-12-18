@@ -28,13 +28,16 @@ WORKERS = {
     "anchor": ([PY, "-m", "services.api.workers.anchor_worker"], "services.api.workers.anchor_worker"),
     # the public site's way in (spec 2026-10-09 §10): publishes the quick-tunnel URL; restarted, it publishes anew
     "tunnel": ([PY, "-m", "scripts.tunnel"], "scripts.tunnel"),
+    # decoy logs (written by the isolated decoy containers) -> decoy_events -> the confirmation gate
+    "decoy_ingest": ([PY, "-m", "services.decoy.ingest"], "services.decoy.ingest"),
 }
 API = ([PY, "-m", "uvicorn", "services.api.main:app", "--host", "127.0.0.1", "--port", "8000"],
        "services.api.main:app")
 CONSOLE = ([PY, "-m", "scripts.e2e_stack", "--serve", str(ROOT / "apps/console/dist"), "5180"], "dist 5180")
 HARDHAT = str(ROOT / "contracts/node_modules/hardhat/internal/cli/cli.js")
 CHAIN_CMD = (["node", HARDHAT, "node", "--hostname", "127.0.0.1", "--port", "8545"], "--port 8545")
-ORDER = ("api", "console", "ingest", "triage", "enrich", "anchor", "tunnel")
+ORDER = ("api", "console", "ingest", "triage", "enrich", "anchor", "tunnel", "decoy_ingest")
+DECOY_COMPOSE = ["docker", "compose", "-f", str(ROOT / "deploy/decoy/docker-compose.yml")]
 SUPERVISOR = ([PY, "-m", "scripts.demo", "watch"], "scripts.demo watch")
 
 
@@ -96,9 +99,18 @@ def chain_alive() -> bool:
 
 
 def contracts_deployed() -> bool:
+    """Every contract in the deployment file has code, CaseToken included: a chain left running from before
+    CaseToken existed is redeployed (and reset) rather than failing every case mint."""
     dep = json.loads((ROOT / "contracts/deployments/localhost.json").read_text(encoding="utf-8"))
-    code = rpc("eth_getCode", [dep["CampaignRegistry"], "latest"])
-    return bool(code) and code not in ("0x", "0x0")
+    codes = [rpc("eth_getCode", [dep[k], "latest"]) for k in ("CampaignRegistry", "CaseToken") if k in dep]
+    return all(bool(c) and c not in ("0x", "0x0") for c in codes)
+
+
+def demo_env() -> dict:
+    """The demo shows ERC-721 case tokens unless ANCHOR_CASES is set explicitly (environment or .env)."""
+    from services.config import _parse_env_file
+    chosen = os.environ.get("ANCHOR_CASES") or _parse_env_file(ROOT / ".env").get("ANCHOR_CASES")
+    return {} if chosen else {"ANCHOR_CASES": "true"}
 
 
 def running_processes() -> list[tuple[int, str]]:
@@ -126,7 +138,8 @@ def start_detached(name: str, cmd: list[str], cwd: Path = ROOT, env: dict | None
     when allowed; POSIX: a new session). Output goes to .superpowers/<name>.log."""
     LOGS.mkdir(exist_ok=True)
     log = open(LOGS / f"{name}.log", "a", encoding="utf-8")
-    kw = dict(cwd=str(cwd), env={**os.environ, "PYTHONPATH": str(ROOT), "PYTHONUNBUFFERED": "1", **(env or {})},
+    kw = dict(cwd=str(cwd), env={**os.environ, "PYTHONPATH": str(ROOT), "PYTHONUNBUFFERED": "1", **demo_env(),
+                                 **(env or {})},
               stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, close_fds=True)
     if WIN:
         base = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
@@ -174,7 +187,19 @@ def docker_up() -> bool:
     if r.returncode != 0:
         print(f"  docker start failed: {r.stderr.strip()[:200]}")
         return False
+    decoys_up()
     return True
+
+
+def decoys_up() -> bool:
+    """The decoy router and OpenCanary on their own internal network (deploy/decoy). Not fatal: without them the
+    decoy demo probes the same decoy code in-process."""
+    (ROOT / "data/decoy/events").mkdir(parents=True, exist_ok=True)
+    (ROOT / "data/decoy/config").mkdir(parents=True, exist_ok=True)
+    r = subprocess.run([*DECOY_COMPOSE, "up", "-d", "--build", "decoy", "opencanary"], capture_output=True, text=True)
+    if r.returncode != 0:
+        print(f"  decoys not started: {r.stderr.strip()[-200:]}")
+    return r.returncode == 0
 
 
 def deploy_contracts() -> bool:

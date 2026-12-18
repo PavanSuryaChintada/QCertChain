@@ -38,7 +38,7 @@ async def test_flush_drops_only_the_pending_fetch_backlog():
 def test_up_starts_only_what_is_not_already_running():
     from scripts.demo import services_to_start
     alive = {"chain": True, "api": False, "console": True, "ingest": False, "triage": True, "enrich": False,
-             "anchor": True, "tunnel": True}
+             "anchor": True, "tunnel": True, "decoy_ingest": True}
     assert services_to_start(alive) == ["api", "ingest", "enrich"]
 
 
@@ -46,7 +46,7 @@ def test_the_public_tunnel_is_started_and_revived_like_the_workers():
     """Spec 2026-10-09 §10: a dead quick tunnel is restarted by the supervisor, which publishes the new URL."""
     from scripts.demo_stack import alive_map, services_to_start
     assert alive_map([(1, "python -m scripts.tunnel")])["tunnel"]
-    running = {k: True for k in ("api", "console", "ingest", "triage", "enrich", "anchor")}
+    running = {k: True for k in ("api", "console", "ingest", "triage", "enrich", "anchor", "decoy_ingest")}
     assert services_to_start({**running, "tunnel": False}) == ["tunnel"]
 
 
@@ -76,3 +76,14 @@ def test_supervisor_revives_dead_services_by_process_not_by_http():
 def test_offline_e2e_console_does_not_mask_a_dead_demo_console():
     from scripts.demo_stack import alive_map
     assert not alive_map([(9, r"python -m scripts.e2e_stack --serve C:\x\apps\console\dist-e2e 4173")])["console"]
+
+
+def test_the_demo_mints_case_tokens_unless_anchor_cases_is_set_explicitly(tmp_path, monkeypatch):
+    from scripts import demo_stack
+    monkeypatch.setattr(demo_stack, "ROOT", tmp_path)  # no .env here
+    monkeypatch.delenv("ANCHOR_CASES", raising=False)
+    assert demo_stack.demo_env() == {"ANCHOR_CASES": "true"}
+    (tmp_path / ".env").write_text("ANCHOR_CASES=false\n", encoding="utf-8")
+    assert demo_stack.demo_env() == {}
+    monkeypatch.setenv("ANCHOR_CASES", "false")
+    assert demo_stack.demo_env() == {}
