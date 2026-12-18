@@ -42,6 +42,7 @@ export function fmtDateTime(iso: string | null | undefined): string {
   return d ? `${d.toISOString().slice(0, 10)} ${d.toISOString().slice(11, 19)}Z` : "–";
 }
 
+/** Seconds in the largest unit that stays readable: "45 s", "1.5 min", "2.0 h", "3.0 days". The sign is dropped. */
 export function fmtDuration(seconds: number | null | undefined): string {
   if (seconds === null || seconds === undefined || !Number.isFinite(seconds)) return "–";
   const s = Math.abs(seconds);
