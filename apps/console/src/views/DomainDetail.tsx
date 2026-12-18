@@ -84,6 +84,67 @@ function Row({ k, children }: { k: string; children: React.ReactNode }) {
   return <tr><th scope="row">{k}</th><td>{children}</td></tr>;
 }
 
+/** "+18s" / "+3m" / "+2h" from the certificate first being seen, so the trail reads as a timeline. */
+function elapsed(fromISO: string, toISO: string): string {
+  const ms = new Date(toISO).getTime() - new Date(fromISO).getTime();
+  if (!isFinite(ms) || ms < 0) return "";
+  const s = Math.round(ms / 1000);
+  if (s < 90) return `+${s}s`;
+  const m = Math.round(s / 60);
+  return m < 90 ? `+${m}m` : `+${Math.round(m / 60)}h`;
+}
+
+/** The whole pipeline for one domain, in order: each stage, when it happened and its result, so a reviewer can audit
+ *  the verdict step by step. The proof for each row is the matching section below; this is the index to it. */
+function AuditTrail({ d }: { d: D }) {
+  const c = d.confirmation;
+  const bundleId = d.evidence_bundle_id;
+  // Only the sealed-evidence timestamps live on the bundle; everything else is already on the domain.
+  const b = useQuery({ queryKey: ["bundle", bundleId], queryFn: ({ signal }) => api.evidence(bundleId!, signal),
+                       enabled: !!bundleId, staleTime: 10000 });
+  const e = d.enrichment;
+  const rows: { step: string; at: string | null; result: string; done: boolean }[] = [
+    { step: "Caught in Certificate Transparency", at: d.first_seen, done: true,
+      result: e?.cert_issuer ? `certificate logged, issued by ${e.cert_issuer}` : "certificate logged, before any email was sent" },
+    { step: "Triaged", at: d.first_seen, done: true,
+      result: d.triage.score != null ? `score ${d.triage.score.toFixed(2)} vs threshold ${d.triage.threshold.toFixed(2)} → nominated` : "nominated" },
+    { step: "Enriched", at: null, done: !!e,
+      result: e ? `${e.ip_addresses.length} IP, ${e.nameservers.length} nameserver(s)${e.dom_hash ? ", kit hash recorded" : ""}` : "not enriched yet" },
+    { step: "Confirmation gate", at: c?.confirmed_at ?? null, done: (c?.strong_count ?? 0) >= 2,
+      result: c ? `${c.strong_count} of 2 independent strong signals${c.strong_count >= 2 ? " — gate passed" : " — not confirmed"}` : "not checked yet" },
+    ...(c?.signals.some((s) => s.detector)
+      ? [{ step: "Decoy / honey token", at: null, done: true,
+          result: "attacker infrastructure touched our decoy or replayed a planted token (see below)" }] : []),
+    { step: "Evidence sealed", at: b.data?.created_at ?? null, done: !!b.data,
+      result: bundleId ? (b.data ? "Merkle root sealed and Ed25519 signed" : b.isError ? "bundle could not be loaded" : "sealing…") : "no bundle yet" },
+    { step: "Anchored on the ledger", at: b.data?.anchored_at ?? null, done: !!b.data?.anchored_tx,
+      result: b.data?.anchored_tx ? "hash anchored on chain" : bundleId ? "queued for anchoring" : "—" },
+    { step: "Case token", at: null, done: d.case_token_id != null,
+      result: d.case_token_id != null ? `issued, token #${d.case_token_id}` : "—" },
+    { step: "Campaign and takedown", at: null, done: !!d.campaign_id,
+      result: d.campaign_id ? "clustered into a campaign (open it above for the takedown plan)" : "not yet in a campaign" },
+  ];
+  return (
+    <section>
+      <h3 className="t-section">Audit trail</h3>
+      <p className="t-meta" style={{ marginBottom: 8 }}>Every stage of the pipeline for this domain, in order. Each row's proof is the matching section below.</p>
+      <ol style={{ display: "grid", gap: 8 }}>
+        {rows.map((r, i) => (
+          <li key={i} style={{ display: "grid", gridTemplateColumns: "20px 1fr auto", gap: 8, alignItems: "baseline",
+                               paddingBottom: 8, borderBottom: "1px solid var(--hairline)" }}>
+            <span className="t-meta mono">{i + 1}</span>
+            <span>
+              <span className="t-data" style={{ color: r.done ? "var(--ink)" : "var(--ink-3)" }}>{r.step}</span>
+              <span className="t-meta" style={{ display: "block", overflowWrap: "anywhere" }}>{r.result}</span>
+            </span>
+            <span className="t-meta mono">{r.at ? elapsed(d.first_seen, r.at) : ""}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
 export function DomainBody({ d }: { d: D }) {
   const toast = useToast();
   const sev = domainSeverity(d.status);
@@ -114,6 +175,7 @@ export function DomainBody({ d }: { d: D }) {
           {d.evidence_bundle_id && <Link className="btn btn-sm" to={`/evidence/${encodeURIComponent(d.evidence_bundle_id)}`}>Open evidence</Link>}
         </div>
       </div>
+      <AuditTrail d={d} />
       <section>
         <h3 className="t-section">Triage reasons</h3>
         <p className="t-meta" style={{ marginBottom: 8 }}>{d.triage.provenance === "rules" ? "Hand-set rule weights" : "Trained model"}. Triage only nominates; it never confirms.</p>
