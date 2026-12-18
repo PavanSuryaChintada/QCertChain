@@ -13,6 +13,7 @@ from interdict.router import solve
 from interdict.types import Problem
 from services.api.deps import Scope, get_scope
 from services.api.models import BenchmarkOut, InterdictRequest, PlanOut
+from services.api.repos import audit as repo_audit
 from services.api.repos import campaigns as repo_campaigns
 from services.api.repos import plans as repo_plans
 from services.api.routes.campaigns import campaign_or_404
@@ -78,6 +79,7 @@ def interdict(campaign_id: str, body: InterdictRequest, s: Scope = Depends(get_s
         msg += f" · {out['fallback_from']} → {out['backend']}"
     repo_plans.insert_plan(s, plan_id, campaign_id, body.k, out, [
         {"n": t["node_id"], "r": i + 1, "k": t["kills"], "route": t["route"]} for i, t in enumerate(targets)], msg)
+    repo_audit.record(s, "interdict", campaign_id, {"k": body.k, "backend": out["backend"]})
     return {"plan_id": plan_id, "campaign_id": campaign_id, "budget_k": body.k, "backend": out["backend"],
             "fell_back": out["fell_back"], "fallback_from": out["fallback_from"], "objective": out["objective"],
             "domains_killed": out["domains_killed"], "domains_total": out["domains_total"],

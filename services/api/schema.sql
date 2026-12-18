@@ -420,6 +420,21 @@ alter table ops_log add column if not exists org_id bigint references organisati
 alter table ops_log alter column org_id set default current_org();
 create index if not exists ops_log_org_idx on ops_log (org_id, at desc);
 
+-- AUDIT LOG  ·  who did what, when. An append-only trail of critical analyst actions (confirm a domain, change a
+-- report's filing status, publish to the ledger, run an interdiction). Metadata only — actor role, action, the
+-- target's id — never page content or telemetry. Written by the org role for its own actions; readable only by an
+-- admin (RLS gives qcc_app an insert policy and NO select policy, so an org key can never read it back).
+create table if not exists audit_log (
+  id      bigserial primary key,
+  at      timestamptz not null default now(),
+  org_id  bigint references organisations(id) default current_org(),
+  actor   text not null,                 -- key kind that acted: 'org' (analyst), 'admin', 'superadmin'
+  action  text not null,                 -- e.g. 'confirm_domain', 'report_status', 'ledger_publish', 'interdict'
+  target  text,                          -- the object acted on (domain id, bundle id, campaign id)
+  context jsonb                          -- small extra, e.g. {"status":"filed"}
+);
+create index if not exists audit_org_idx on audit_log (org_id, at desc);
+
 -- keys that were global become per-org
 do $$ begin
   if exists (select 1 from pg_constraint where conname = 'enrichment_pkey'
@@ -693,6 +708,11 @@ drop policy if exists platform_or_own on ops_log;
 create policy platform_or_own on ops_log for select to qcc_app using (org_id is null or org_id = current_org());
 drop policy if exists own_write on ops_log;
 create policy own_write on ops_log for insert to qcc_app with check (org_id = current_org());
+
+-- audit_log: the org role may APPEND its own actions; it has no select policy, so it can never read the trail back.
+-- The admin reads it through the privileged connection (table owner, RLS bypassed), like every other admin route.
+drop policy if exists own_append on audit_log;
+create policy own_append on audit_log for insert to qcc_app with check (org_id = current_org());
 
 -- Platform tables: password hashes and the endpoint row are read only by privileged code, never by an org role.
 revoke all on super_admins from qcc_app;

@@ -336,6 +336,18 @@ class ReportStatusOut(BaseModel):
     filing_status: Literal["ready", "filed", "acknowledged"]
 
 
+# ---- audit (R4) ------------------------------------------------------------------------------------
+class AuditEntry(BaseModel):
+    id: int
+    at: datetime
+    actor: str                 # key role that acted: 'org' (analyst), 'admin', 'superadmin'
+    action: str
+    target: str | None = None
+    context: dict | None = None
+    org_name: str | None = None
+    org_slug: str | None = None
+
+
 # ---- ops / seed ------------------------------------------------------------------------------------
 class Metrics(BaseModel):
     campaigns_active: int

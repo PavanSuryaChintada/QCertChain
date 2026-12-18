@@ -96,6 +96,14 @@ def require_superadmin(p: auth.Principal = Depends(get_principal)) -> auth.Princ
     return p
 
 
+def require_auditor(p: auth.Principal = Depends(get_principal)) -> auth.Principal:
+    """The audit trail is an admin-only application feature, so a wrong role is told so plainly: 403, not the 404
+    the platform-operations routes use to hide their existence. An analyst (org) or read-only (demo) key is denied."""
+    if p.kind not in ("admin", "superadmin"):
+        raise HTTPException(403, "Forbidden: the audit log is visible to admins only.")
+    return p
+
+
 @lru_cache(maxsize=1)
 def _redis():
     return aioredis.from_url(SETTINGS.redis_url, decode_responses=True)

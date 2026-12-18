@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from services.api import cursor
 from services.api.deps import Scope, get_ledger, get_scope
 from services.api.ledger_service import b32_id
+from services.api.repos import audit as repo_audit
 from services.api.repos import ledger as repo_ledger
 from services.api.routes.campaigns import campaign_or_404
 
@@ -38,6 +39,7 @@ def publish(campaign_id: str, s: Scope = Depends(get_scope)):
     camp = campaign_or_404(s, campaign_id)
     if not camp["kit_hash"]:
         raise HTTPException(409, "Campaign has no kit fingerprint — nothing to publish by kit hash.")
+    repo_audit.record(s, "ledger_publish", campaign_id)
     return _queued(s, "campaign", {"campaign_id": campaign_id}, campaign_id=campaign_id)
 
 

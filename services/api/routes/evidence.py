@@ -12,6 +12,7 @@ from evidence.bundle import verify_contents
 from evidence.merkle import leaf_hash, merkle_levels
 from services.api.deps import Scope, get_ledger, get_scope
 from services.api.models import EvidenceOut, ReportOut, ReportStatusIn, ReportStatusOut, VerifyOut
+from services.api.repos import audit as repo_audit
 from services.api.repos import evidence as repo_evidence
 
 router = APIRouter()
@@ -115,4 +116,5 @@ def set_report_status(bundle_id: str, body: ReportStatusIn, s: Scope = Depends(g
     st = repo_evidence.set_filing_status(s, bundle_id, body.status)
     if st is None:
         raise HTTPException(404, f"no report for bundle {bundle_id}")
+    repo_audit.record(s, "report_status", bundle_id, {"status": st})
     return {"bundle_id": bundle_id, "filing_status": st}

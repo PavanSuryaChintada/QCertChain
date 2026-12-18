@@ -9,6 +9,7 @@ from starlette.concurrency import run_in_threadpool
 from services.api import cursor
 from services.api.deps import Scope, get_redis, get_scope
 from services.api.platform import brand_sectors
+from services.api.repos import audit as repo_audit
 from services.api.repos import domains as repo_domains
 from services.api.models import (CandidateCounts, CandidateItem, ConfirmationOut, DomainDetail, DomainStatus, EnrichmentOut, Page,
                                  SignalOut, TriageOut)
@@ -71,4 +72,5 @@ async def force_confirm(domain_id: int, s: Scope = Depends(get_scope), r=Depends
     if not await run_in_threadpool(repo_domains.exists, s, domain_id):
         raise HTTPException(404, f"domain {domain_id} not found")
     await r.lpush("enrich:queue", f"force:{s.org_id}:{domain_id}")  # confirmed on behalf of THIS org
+    await run_in_threadpool(repo_audit.record, s, "confirm_domain", str(domain_id))
     return {"queued": True, "domain_id": domain_id}

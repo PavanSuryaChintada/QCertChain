@@ -154,6 +154,18 @@ def test_report_filing_status_tracked_but_never_sent(api, seeded):
     assert api.post(f"/evidence/{bid}/report/status", json={"status": "sent"}).status_code == 422
 
 
+def test_audit_log_records_critical_action_and_is_admin_only(api, seeded):
+    """R4: critical analyst actions go to an append-only trail. An analyst (org) or read-only (demo) key is denied
+    the trail with 403; only an admin reads it, and sees who did what."""
+    _, bid = _bundle(api)
+    assert api.post(f"/evidence/{bid}/report/status", json={"status": "filed"}).status_code == 200
+    assert api.get("/audit").status_code == 403                               # analyst cannot read the trail
+    assert api.get("/audit", headers=api.as_("demo1")).status_code == 403     # read-only cannot either
+    rows = api.get("/audit", headers=api.as_("admin")).json()
+    hit = next((r for r in rows if r["action"] == "report_status" and r["target"] == bid), None)
+    assert hit is not None and hit["actor"] == "org" and hit["context"] == {"status": "filed"}
+
+
 def test_stream_mode_switch_and_state(api):
     """Switching the SHARED ingest is a platform action: admin key only."""
     admin = api.as_("admin")
