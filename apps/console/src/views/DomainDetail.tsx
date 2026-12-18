@@ -164,6 +164,9 @@ export function DomainBody({ d }: { d: D }) {
         </p>
         <div style={{ marginTop: 8, display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap" }}>
           <StatusIndicator severity={sev.severity} label={sev.label} />
+          {d.triage.score != null && (
+            <span className="t-meta">Triage score <span className="t-data mono" style={{ color: "var(--ink)" }}>{d.triage.score.toFixed(2)}</span> / threshold <span className="mono">{d.triage.threshold.toFixed(2)}</span></span>
+          )}
           {d.case_token_id != null && (
             <span className="t-meta" data-testid="case-token">Case token <span className="mono">#{d.case_token_id}</span>
               {d.case_token_tx && <> <HashDisplay value={d.case_token_tx} label="case token transaction" /></>}</span>
