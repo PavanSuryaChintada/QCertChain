@@ -22,7 +22,6 @@ export const TECHNICAL: TechSection[] = [
       "Ingest: a self-hosted certstream server relays the Certificate Transparency logs, and each certificate's names enter a Redis stream.",
       "Triage: every name is scored against the brand list (brand tokens, keywords, the top-level domain, confusable characters and homographs). It produces candidates, never verdicts.",
       "Confirmation: the candidate's page is fetched in a headless browser and inspected. A domain is confirmed only when two independent strong signals are found, such as a cloned login form or credentials posted to a foreign site, from different detectors and sharing no artifact. The database itself rejects a confirmation with fewer.",
-      "Decoys and honey tokens add evidence from outside the page. Fake admin paths, an OpenCanary honeypot and planted fake API keys run in an isolated Docker network. A probe from the domain's own hosting address, or a replayed key, is one more strong signal. Every such signal for a domain shares one artifact, so together they count once: they can help confirm a domain, never confirm it alone. Keys are stored only as SHA-256 hashes, and a hit never sends anything.",
       "Clustering: confirmed domains are linked by shared hosting addresses, nameservers, registrars, certificate patterns and the phishing kit's page structure and favicon, which turns single domains into campaigns.",
       "Interdiction: for each campaign the system works out which few takedowns cover the most domains within a budget, and writes the abuse requests that would carry them out.",
     ],
@@ -45,7 +44,7 @@ export const TECHNICAL: TechSection[] = [
     paragraphs: [
       "For a confirmed domain the system keeps the screenshot, the page, the certificate, and the DNS and WHOIS records. Each is hashed with SHA-256, the hashes form a Merkle tree, and the root is signed with Ed25519.",
       "Changing a single byte of any artifact changes the root, so the signature and the anchored copy no longer match. The Verify button on every bundle checks exactly that.",
-      "When decoy or honey-token evidence was used, its records join the bundle as two more files under the same root. With case tokens switched on, a confirmed case can be minted as a non-transferable ERC-721 token whose metadata holds only the root hash, the campaign id and a schema name.",
+      "With case tokens switched on, a confirmed case can be minted as a non-transferable ERC-721 token whose metadata holds only the root hash, the campaign id and a schema name.",
     ],
   },
   {

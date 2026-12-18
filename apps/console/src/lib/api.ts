@@ -93,11 +93,6 @@ export interface CandidateItem {
 }
 export interface CandidateCounts { all: number; candidate: number; confirmed: number; dismissed: number; unreachable: number }
 export interface Signal { name: string; strength: "strong" | "moderate" | "weak"; detail: string; artifacts?: string[]; detector?: string | null }
-/** A decoy or honey-token event, as GET /decoy/events returns it (headers already redacted). */
-export interface DecoyEvent {
-  id: number; source: string; kind: string; occurred_at: string; source_ip: string | null; user_agent: string | null;
-  method: string | null; path: string | null; token_id: string | null;
-}
 export interface Enrichment {
   ip_addresses: string[]; asn: number | null; asn_name: string | null; country: string | null;
   nameservers: string[]; cert_issuer: string | null; registrar: string | null; registered_at: string | null;
@@ -389,7 +384,6 @@ export const api = {
     get<Page<CandidateItem>>(`/candidates${qs(p)}`, signal),
   candidateCounts: (signal?: AbortSignal) => get<CandidateCounts>("/candidates/counts", signal),
   domain: (id: number, signal?: AbortSignal) => get<DomainDetail>(`/domains/${id}`, signal),
-  decoyEvents: (domainId: number, signal?: AbortSignal) => get<Page<DecoyEvent>>(`/decoy/events${qs({ domain_id: domainId, limit: 50 })}`, signal),
   reconfirm: (id: number) => post<Queued>(`/domains/${id}/confirm`),
 
   evidenceList: (limit = 20, signal?: AbortSignal) => get<EvidenceSummary[]>(`/evidence?limit=${limit}`, signal),

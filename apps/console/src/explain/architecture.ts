@@ -46,14 +46,8 @@ export const ARCH_STEPS: ArchStep[] = [
     live: { label: "See confirmed domains", to: "/queue?status=confirmed" }, measured: "verdict",
   },
   {
-    id: "decoys", title: "Decoys and honey tokens",
-    text: "Fake admin paths, an OpenCanary honeypot and fake API keys (honey tokens) wait in their own Docker network, with no route out. When a domain's own hosting address probes them, or someone replays a planted key, the page check gets one more strong signal. All decoy and token signals for a domain count as one at most, so they can help confirm a domain but never confirm one alone. Only each key's SHA-256 hash is stored, and nothing is ever sent because of a hit.",
-    code: ["services/decoy", "services/honeytoken", "services/enrich/deception.py", "deploy/decoy"],
-    live: { label: "See confirmed domains", to: "/queue?status=confirmed" },
-  },
-  {
     id: "evidence", title: "Evidence",
-    text: "Each collected file gets a SHA-256 fingerprint. The fingerprints are combined into one Merkle root, and the root is signed with an Ed25519 key. Change one byte of any file and the check fails. When decoy or honey-token evidence was used, its records are sealed in the same bundle as two more files.",
+    text: "Each collected file gets a SHA-256 fingerprint. The fingerprints are combined into one Merkle root, and the root is signed with an Ed25519 key. Change one byte of any file and the check fails.",
     code: ["packages/evidence"],
     live: { label: "See the evidence bundles", to: "/evidence" }, measured: "verify",
   },
@@ -100,7 +94,6 @@ export const STACK: { part: string; tech: string }[] = [
   { part: "Page checks", tech: "Playwright with headless Chrome, dnspython, WHOIS and RDAP" },
   { part: "Database", tech: "Supabase Postgres with row-level security" },
   { part: "Evidence", tech: "SHA-256, a Merkle tree, Ed25519 signatures (PyNaCl)" },
-  { part: "Decoys", tech: "A FastAPI decoy and OpenCanary in an isolated Docker network; honey tokens stored as SHA-256 hashes" },
   { part: "Ledger", tech: "Solidity contracts on a permissioned EVM chain (Hardhat); OpenZeppelin ERC-721 for case tokens" },
   { part: "Campaigns", tech: "NetworkX graph clustering" },
   { part: "Takedown plan", tech: "OR-Tools CP-SAT; the same formulation on QAOA (Qiskit)" },

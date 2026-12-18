@@ -49,7 +49,7 @@ it("links into the live candidates ask for All, since the queue opens on Confirm
   expect(HELP["/queue"].what).toMatch(/opens on confirmed/i);
 });
 
-it("the live queue shows the organisation's own sector first; All sectors is one choice away", async () => {
+it("the live queue filters to the organisation's own sector; the sector picker is super-admin only", async () => {
   const f = vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
     const u = String(url);
     if (u.includes("/status")) return json({ org: { slug: "shop", name: "ShopSafe SOC", category: "ecommerce" }, key_kind: "org" });
@@ -59,9 +59,6 @@ it("the live queue shows the organisation's own sector first; All sectors is one
   });
   renderWith(<LiveQueuePage />, { route: "/queue?status=all" });
   await waitFor(() => expect(candidateCalls(f).some((u) => u.includes("sector=ecommerce"))).toBe(true));
-  fireEvent.click(screen.getByRole("button", { name: /^Sector/ }));
-  fireEvent.click(await screen.findByRole("option", { name: "All sectors" }));
-  // the all-sectors list was fetched before the organisation's sector was known: it is shown from cache
-  await waitFor(() => expect(screen.getByRole("button", { name: /^Sector/ })).toHaveTextContent("All sectors"));
-  expect(candidateCalls(f).some((u) => !u.includes("sector="))).toBe(true);
+  // cross-sector browsing is a platform (super admin) concern: a regular org sees no sector control
+  expect(screen.queryByRole("button", { name: /^Sector/ })).toBeNull();
 });

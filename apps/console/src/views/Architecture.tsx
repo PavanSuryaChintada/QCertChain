@@ -15,8 +15,7 @@ const col = (i: number) => M + i * (W + GAP);
 const ROW1 = 48, ROW_EMAIL = 168, ROW3 = 288;
 
 type Kind = "input" | "stage" | "store";
-// component null: the stage runs outside this machine's status poll (the decoys' own network), so it never reports
-interface ArchNode { id: string; name: string; does: string; x: number; y: number; kind: Kind; to: string; component: ComponentKey | "api" | null; dest: string }
+interface ArchNode { id: string; name: string; does: string; x: number; y: number; kind: Kind; to: string; component: ComponentKey | "api"; dest: string }
 
 export const ARCH_NODES: ArchNode[] = [
   { id: "ct", name: "CT firehose", does: "certstream v1.10.1", x: col(0), y: ROW1, kind: "input", to: "/queue?status=all", component: "ct", dest: "Live queue" },
@@ -29,13 +28,11 @@ export const ARCH_NODES: ArchNode[] = [
   { id: "ledger", name: "Ledger", does: "Anchored hash only", x: col(2), y: ROW3, kind: "store", to: "/ledger", component: "ledger", dest: "Ledger" },
   { id: "console", name: "Console", does: "Analyst review", x: col(1), y: ROW3, kind: "stage", to: "/health", component: "api", dest: "System health" },
   { id: "email", name: "Email headers", does: "Paste or .eml upload", x: col(0), y: ROW_EMAIL, kind: "input", to: "/email", component: "email", dest: "Email analyzer" },
-  { id: "decoys", name: "Decoys", does: "Honey tokens, canaries", x: col(2), y: ROW_EMAIL, kind: "input", to: "/queue?status=confirmed", component: null, dest: "Confirmed domains" },
 ];
 
 const FILL: Record<Kind, string> = { input: "var(--sunken)", stage: "var(--paper)", store: "var(--paper)" };
 
 function nodeStatus(s: SystemStatus | undefined, n: ArchNode): { status: SysStatus; detail: string | null } {
-  if (n.component === null) return { status: "none", detail: "runs in its own isolated network" };
   if (n.component === "api") return { status: s ? (s.health.status === "ok" ? "ok" : "degraded") : "none", detail: s ? `API ${s.health.status}` : null };
   return { status: componentStatus(s, n.component), detail: s?.components[n.component]?.detail ?? null };
 }
@@ -93,10 +90,6 @@ export function ArchitectureDiagram({ status }: { status: SystemStatus | undefin
       <polyline points={`${col(0) + W},${ROW_EMAIL + H / 2} ${col(1) + W / 2},${ROW_EMAIL + H / 2} ${col(1) + W / 2},${ROW1 + H + 2}`}
                 fill="none" stroke="var(--ink-2)" strokeWidth={1.25} strokeDasharray="4 3" markerEnd="url(#arrow)" />
       <text x={col(1) + W / 2 + 8} y={ROW_EMAIL + H / 2 - 8} className="svg-text">link domains</text>
-      {/* decoys: one more signal into the confirmation gate */}
-      <line x1={col(2) + W / 2} y1={ROW_EMAIL} x2={col(2) + W / 2} y2={ROW1 + H + 2} stroke="var(--ink-2)" strokeWidth={1.25}
-            strokeDasharray="4 3" markerEnd="url(#arrow)" />
-      <text x={col(2) + W / 2 + 8} y={ROW1 + H + 28} className="svg-text">one signal at most</text>
 
       {ARCH_NODES.map((n) => {
         const st = nodeStatus(status, n);
@@ -143,7 +136,7 @@ export function Legend() {
 
 const POSITIONS = [
   { title: "Nothing is ever sent", body: "Takedown plans and abuse reports are generated for review. A database constraint pins sent=false: no code path submits a report, files a form or calls a registrar." },
-  { title: "Two strong signals to confirm", body: "A name match only nominates a candidate. A domain is confirmed only when two independent strong signals are found, at least one on the fetched page, and the database rejects a confirmation with fewer. Decoy and honey-token hits count as one signal at most." },
+  { title: "Two strong signals to confirm", body: "A name match only nominates a candidate. A domain is confirmed only when two independent strong signals are found on the fetched page — credentials posted to a foreign origin, a login form cloned from a known kit, or a matching favicon hash — and the database rejects a confirmation with fewer." },
   { title: "Hashes on-chain, never evidence content", body: "The ledger holds Merkle roots, kit fingerprints, counts and the reporting organisation. Pages, screenshots, domain names and personal data never leave the evidence store." },
 ];
 

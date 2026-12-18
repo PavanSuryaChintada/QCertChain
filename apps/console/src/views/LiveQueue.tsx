@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { api, CATEGORIES, type CandidateItem, type CandidateCounts, type Page, type TriageReasons } from "../lib/api";
+import { api, type CandidateItem, type CandidateCounts, type Page, type TriageReasons } from "../lib/api";
 import { fmtNum, fmtTime, sentence } from "../lib/format";
 import { POLL_MS, useLiveQuery } from "../lib/viewState";
 import { domainSeverity, useStatus } from "../lib/status";
 import { Table, type Column } from "../components/Table";
 import { SegmentedControl } from "../components/SegmentedControl";
-import { Dropdown } from "../components/Dropdown";
 import { StatusIndicator } from "../components/StatusIndicator";
 import { ScoreBreakdown, featureText } from "../components/ScoreBreakdown";
 import { SkeletonRows, ViewStateView } from "../components/States";
@@ -106,12 +105,9 @@ export function LiveQueuePage() {
   // spec 2026-10-09 §5: an organisation sees its own sector first ("other": every sector)
   const { data: sys } = useStatus();
   const own = sys?.org.category && sys.org.category !== "other" ? sys.org.category : "all";
+  // An organisation sees only its own sector; cross-sector browsing is a platform (super admin) concern, so the
+  // sector picker is not shown here. The sector still comes from the URL if a link sets it, else the org's own.
   const sector = params.get("sector") ?? own;
-  const setSector = (v: string) => {
-    const next = new URLSearchParams(params);
-    next.set("sector", v);
-    setParams(next, { replace: true });
-  };
   const domainId = params.get("domain");
   const [pointerIn, setPointerIn] = useState(false);
   const [older, setOlder] = useState<{ rows: CandidateItem[]; cursor: string | null; filter: Filter } | null>(null);
@@ -160,8 +156,6 @@ export function LiveQueuePage() {
         title="Live queue"
         meta="Nominated by triage from CT and email links. Refreshes every 5s."
         actions={<div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-          <Dropdown label="Sector" value={sector} onChange={setSector}
-                    options={[{ value: "all", label: "All sectors" }, ...CATEGORIES.filter((c) => c.value !== "other")]} />
           <div data-tour="status-filter">
           <SegmentedControl<Filter>
             label="Filter by status"

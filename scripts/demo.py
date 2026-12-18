@@ -220,10 +220,15 @@ def serve_console(api: str, port: int) -> int:
     import os
     import shutil
     import subprocess
+    from services.config import SETTINGS
     console = ROOT / "apps" / "console"
     npm = shutil.which("npm") or "npm"
     print("building the console for production ...", flush=True)
-    b = subprocess.run(f'"{npm}" run build', cwd=console, shell=True, env={**os.environ, "VITE_API_URL": api})
+    # Local demo only: one-click super admin on :5180. Inlined into THIS build, which is served on localhost
+    # (the tunnel exposes the API, not the console); the public Vercel build never sets them, so it ships no creds.
+    sa = {"VITE_SA_EMAIL": SETTINGS.superadmin_email, "VITE_SA_PASSWORD": SETTINGS.superadmin_password} \
+        if SETTINGS.superadmin_email and SETTINGS.superadmin_password else {}
+    b = subprocess.run(f'"{npm}" run build', cwd=console, shell=True, env={**os.environ, "VITE_API_URL": api, **sa})
     if b.returncode:
         return b.returncode
     from scripts.e2e_stack import serve

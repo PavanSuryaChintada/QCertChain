@@ -237,9 +237,14 @@ function SampleLogins() {
   );
 }
 
+// Local demo only: scripts/demo.py injects these into the :5180 build so the super admin signs in with one
+// click on localhost. The public Vercel build never sets them, so there the fields stay empty — no creds shipped.
+const SA_EMAIL = import.meta.env.VITE_SA_EMAIL as string | undefined;
+const SA_PW = import.meta.env.VITE_SA_PASSWORD as string | undefined;
+
 function SuperAdminSignIn() {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [email, setEmail] = useState(SA_EMAIL ?? "");
+  const [password, setPassword] = useState(SA_PW ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const submit = async (e: FormEvent) => {
@@ -262,6 +267,7 @@ function SuperAdminSignIn() {
       <input id="sa-email" className="input" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
       <label htmlFor="sa-password" className="t-label">Password</label>
       <input id="sa-password" className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+      {SA_EMAIL && SA_PW && <p className="t-meta">Demo super admin pre-filled — one click to sign in.</p>}
       {error && <p className="prose" role="alert">{error}</p>}
       <div><button type="submit" className="btn btn-primary" disabled={busy || !email.trim() || !password}>Sign in as super admin</button></div>
     </form>

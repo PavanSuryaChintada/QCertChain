@@ -52,34 +52,6 @@ function Screenshot({ path, alt }: { path: string; alt: string }) {
   return <img src={q.data} alt={alt} style={{ width: "100%", border: "1px solid var(--hairline)" }} />;
 }
 
-/** Decoy and honey-token events this verdict cites. Each is one signal at most: never a verdict on its own. */
-function DecoyEvidence({ domainId }: { domainId: number }) {
-  const q = useQuery({ queryKey: ["decoyEvents", domainId], queryFn: ({ signal }) => api.decoyEvents(domainId, signal), staleTime: 10000 });
-  return (
-    <section>
-      <h3 className="t-section">Decoy evidence</h3>
-      <p className="t-meta" style={{ marginBottom: 8 }}>Requests to our decoys and uses of our honey tokens. At most one of these counts toward the two strong signals.</p>
-      {q.isError ? <p className="t-meta">{errorCopy(toApiError(q.error), "the decoy events")}</p>
-        : !q.data ? <div style={{ height: 48, background: "var(--sunken)" }} aria-busy="true" />
-        : q.data.items.length === 0 ? <p className="t-meta">None found.</p> : (
-          <table className="kv">
-            <tbody>
-              {q.data.items.map((ev) => (
-                <tr key={ev.id}>
-                  <th scope="row" className="mono">{fmtDateTime(ev.occurred_at)}</th>
-                  <td>
-                    <span className="mono">{ev.source_ip ?? "–"} {ev.method ?? ""} {ev.path ?? ""}</span>
-                    <span className="t-meta" style={{ display: "block" }}>{sentence(ev.kind)}{ev.token_id && <> <span className="mono">{ev.token_id}</span></>}</span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-    </section>
-  );
-}
-
 function Row({ k, children }: { k: string; children: React.ReactNode }) {
   return <tr><th scope="row">{k}</th><td>{children}</td></tr>;
 }
@@ -112,9 +84,6 @@ function AuditTrail({ d }: { d: D }) {
       result: e ? `${e.ip_addresses.length} IP, ${e.nameservers.length} nameserver(s)${e.dom_hash ? ", kit hash recorded" : ""}` : "not enriched yet" },
     { step: "Confirmation gate", at: c?.confirmed_at ?? null, done: (c?.strong_count ?? 0) >= 2,
       result: c ? `${c.strong_count} of 2 independent strong signals${c.strong_count >= 2 ? " — gate passed" : " — not confirmed"}` : "not checked yet" },
-    ...(c?.signals.some((s) => s.detector)
-      ? [{ step: "Decoy / honey token", at: null, done: true,
-          result: "attacker infrastructure touched our decoy or replayed a planted token (see below)" }] : []),
     { step: "Evidence sealed", at: b.data?.created_at ?? null, done: !!b.data,
       result: bundleId ? (b.data ? "Merkle root sealed and Ed25519 signed" : b.isError ? "bundle could not be loaded" : "sealing…") : "no bundle yet" },
     { step: "Anchored on the ledger", at: b.data?.anchored_at ?? null, done: !!b.data?.anchored_tx,
@@ -181,8 +150,12 @@ export function DomainBody({ d }: { d: D }) {
       {c?.screenshot_url && (
         <figure style={{ margin: 0 }}>
           <h3 className="t-section">Screenshot</h3>
-          <p className="t-meta" style={{ marginBottom: 8 }}>The suspicious page as our gate fetched it — captured and observed only; no form was touched.</p>
-          <Screenshot path={c.screenshot_url} alt={`Screenshot of ${d.name} as fetched`} />
+          <p className="t-meta" style={{ marginBottom: 8 }}>
+            {d.source === "seed"
+              ? "Rendered from the captured kit page — a synthetic demo campaign, not a live fetch; a faithful render of the dom.html in the evidence bundle."
+              : "The suspicious page as our gate fetched it — captured and observed only; no form was touched."}
+          </p>
+          <Screenshot path={c.screenshot_url} alt={`Screenshot of ${d.name}`} />
         </figure>
       )}
       <AuditTrail d={d} />
@@ -200,7 +173,6 @@ export function DomainBody({ d }: { d: D }) {
           </>
         ) : <p className="t-meta">Not checked yet. The page is fetched and checked once the domain reaches the confirmation queue.</p>}
       </section>
-      {c?.signals.some((s) => s.detector) && <DecoyEvidence domainId={d.id} />}
       <section>
         <h3 className="t-section">Enrichment</h3>
         {e ? (
