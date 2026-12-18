@@ -196,6 +196,53 @@ function Steps({ items, chain = false }: { items: Item[]; chain?: boolean }) {
   );
 }
 
+/** The thesis section, directly under the hero: where NOT to use AI. Every figure is the project's own measured
+ *  result (reports/metrics.json / MODELS.md §0) — nothing invented. The example IP is RFC 5737 documentation space. */
+function WhereNotToUseAI() {
+  return (
+    <section className="landing-block" aria-labelledby="not-ai">
+      <h2 id="not-ai" className="landing-h2">Real engineering is knowing where not to use AI</h2>
+      <p className="prose ink-2 landing-intro">
+        Everyone reaches for a classifier. At the scale of the certificate firehose, a classifier on its own is the
+        wrong tool — and the arithmetic says so before a single model is trained.
+      </p>
+      <p className="timing-summary">
+        <span className="timing-summary-num">~200</span>
+        <span>legitimate businesses wrongly flagged every minute — even from a 99.9%-accurate model. The stream is
+          ~200,000 certificates a minute at roughly 0.1% phishing, so ~199,800 are genuine; one in a thousand wrong
+          is ~200 false accusations a minute. No amount of training fixes a base rate.</span>
+      </p>
+      <h3 className="landing-step-title">We built the model, measured it, and rejected it</h3>
+      <p className="prose ink-2">
+        A trained scorer on domain-name features reached only 8–11% precision and 21–32% recall at the real base
+        rate — and it missed <span className="mono">icicibannk-login.top</span> while flagging the genuine
+        {" "}<span className="mono">netbanking.hdfcbank.com</span>. A domain name carries about 0.8 AUC of signal
+        and no more. And an accusation against a real company has to be defensible: “this page posts your password
+        to <span className="mono">203.0.113.4</span>, which is not icicibank.com” holds up in an abuse report;
+        “the model said 0.94” does not.
+      </p>
+      <h3 className="landing-step-title">So AI goes where it earns its place, and nowhere else</h3>
+      <ol className="landing-steps">
+        <li>
+          <p className="landing-step-title">Triage — a cheap recall filter</p>
+          <p className="ink-2">A fast, readable score over the name. Its only job is to miss nothing. It is
+            deliberately not precise and it never accuses — it nominates candidates.</p>
+        </li>
+        <li>
+          <p className="landing-step-title">The evidence gate — where precision is made</p>
+          <p className="ink-2">We fetch the page and require two independent strong proofs: a password posted to a
+            foreign origin, a cloned kit, a matching favicon. Benign pages don’t carry two proofs, so the verdict is
+            near-perfect precision built from facts — not a probability.</p>
+        </li>
+      </ol>
+      <Contrast c={{
+        usual: "Score every URL with a model and trust a threshold — then drown analysts in false positives at firehose scale.",
+        ours: "A cheap recall filter, then a hard evidence gate. Precision comes from proof you can paste into an abuse report, not from a guess.",
+      }} />
+    </section>
+  );
+}
+
 /** Every organisation with its read-only key: one click to look, never to change. New ones appear as soon as the
  *  super admin creates them (GET /orgs/public). */
 function TryTheConsole() {
@@ -369,6 +416,7 @@ export function LandingPage({ tourNote = false, signinNote = false }: { tourNote
         </section>
         <div className="landing">
           <div className="landing-main">
+            <WhereNotToUseAI />
             <Block id="offer" title="What your security team gets" contrast={CONTRASTS.offer}>
               <Items items={OFFER} icons={OFFER_ICONS} />
             </Block>
