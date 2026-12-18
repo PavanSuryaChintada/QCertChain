@@ -10,6 +10,7 @@ export const TARGET_WAIT_MS = 8000;
 const PAD = 4;
 const TOPBAR = 48;
 // Above the rail and top bar (z 20), below drawers (z 30): an opened ? panel covers the card, closing it shows the card.
+const Z_SCRIM = 23;
 const Z_HIGHLIGHT = 24;
 const Z_CARD = 25;
 // Controls that use the arrow keys themselves: the tour leaves them alone.
@@ -91,6 +92,17 @@ export function TourOverlay({ waitMs = TARGET_WAIT_MS }: { waitMs?: number }) {
   const counter = `Step ${index + 1} of ${t.steps.length}`;
   return (
     <>
+      {rect && (
+        // Dim the whole page except the highlighted element: a full-screen scrim with a rectangular hole cut in it,
+        // so the rest greys out and the step's element stands out. Click-through (the tour is not modal).
+        <div data-testid="tour-scrim" aria-hidden="true"
+             style={{ position: "fixed", inset: 0, background: "var(--ink)", opacity: 0.45, pointerEvents: "none",
+                      zIndex: Z_SCRIM,
+                      clipPath: `polygon(evenodd, 0% 0%, 100% 0%, 100% 100%, 0% 100%, 0% 0%, `
+                        + `${rect.left - PAD}px ${rect.top - PAD}px, ${rect.left - PAD}px ${rect.bottom + PAD}px, `
+                        + `${rect.right + PAD}px ${rect.bottom + PAD}px, ${rect.right + PAD}px ${rect.top - PAD}px, `
+                        + `${rect.left - PAD}px ${rect.top - PAD}px)` }} />
+      )}
       {rect && (
         <div data-testid="tour-highlight" aria-hidden="true"
              style={{ position: "fixed", top: rect.top - PAD, left: rect.left - PAD, width: rect.width + 2 * PAD,
