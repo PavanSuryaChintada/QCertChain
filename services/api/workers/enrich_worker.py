@@ -76,6 +76,8 @@ async def handle_one(domain_id: int, *, conn: sa.Connection, redis, evidence_dir
         await redis.zadd(RETRY_ZSET, {key: time.time() + MISSING_ROW_DELAY_S})
         return "requeued"
     await redis.hdel(MISSING_ATTEMPTS_KEY, key)
+    if row.source == "seed":  # synthetic .example names: nothing to fetch, and a re-check would erase the seeded verdict
+        return "skipped"
     if row.status != "candidate" and not force:
         return "skipped"
     issuer = conn.execute(sa.text("select issuer from certificates where id = :c"), {"c": row.cert_id}).scalar() \

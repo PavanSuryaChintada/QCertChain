@@ -57,6 +57,21 @@ async def test_already_decided_domain_skipped(db, tmp_path):
     assert await enrich_worker.handle_one(d, conn=db, redis=r, evidence_dir=tmp_path, signing_key_hex="00" * 32) == "skipped"
 
 
+async def test_a_seeded_domain_is_never_refetched_even_when_forced(db, tmp_path, monkeypatch):
+    """Seeds are synthetic (.example): a decoy hit or the re-check button must not overwrite their verdict."""
+    t = triage("icici-kyc-seed-1.example")
+    d, _ = repo.upsert_candidate(db, name="icici-kyc-seed-1.example", etld1=t.etld1, cert_id=None, triage=t,
+                                 source="seed", ct_seen_at=datetime.now(timezone.utc))
+
+    async def must_not_run(*a, **kw):
+        raise AssertionError("a seeded domain was fetched")
+
+    monkeypatch.setattr(enrich_worker, "confirm", must_not_run)
+    r = fr.FakeRedis(decode_responses=True)
+    assert await enrich_worker.handle_one(d, conn=db, redis=r, evidence_dir=tmp_path, signing_key_hex="00" * 32,
+                                          force=True) == "skipped"
+
+
 async def test_row_not_yet_committed_is_requeued_not_dropped(db, tmp_path):
     """Producers push the id before their transaction commits: the worker may see no row yet."""
     r = fr.FakeRedis(decode_responses=True)
