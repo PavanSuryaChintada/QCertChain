@@ -35,34 +35,34 @@
 
 | Done when | Where to click | Status |
 |---|---|---|
-| Abuse report with evidence for registrar/host | **Evidence** (`/evidence/:id`) → **Abuse report** → *Show report*. Labelled "Generated for review. Never sent." | Ready |
-| Report status tracked (sent/ack/taken down) | We never submit (rule 2.1). Lifecycle shown instead: domain `candidate → confirmed → dismissed`; campaign `active → dormant → dismantled`. | Ready (reframed — say this out loud) |
+| Abuse report with evidence for registrar/host | **Evidence** (`/evidence/:id`) → **Takedown packet**. Shows the destination and the generated report; labelled "QCertChain never submits." | Ready |
+| Report status tracked (sent/ack/taken down) | **Takedown packet** → filing status `ready → filed → acknowledged`, recorded by a human (`POST /evidence/:id/report/status`). Never a transmission: `sent` stays false and `'sent'` is not a valid status (rule 2.1). | Ready (built) |
 | Evidence files SHA-256 hashed, hashes in report | Evidence bundle → artifacts table shows each SHA-256; the report body carries them. | Ready |
-| Public feed lists active campaigns | Home page (signed out, `/`) → public feed: live certs + masked candidates. | Partial — public feed is certs/candidates, not a campaign list |
+| Public feed lists active campaigns | Home page (signed out, `/`) → public feed now lists **active campaigns** (brand + domain count), from `GET /certs/public`. Masked: never an organisation or a domain name (§2.2). | Ready (built) |
 
-**Show in demo:** `/evidence/:id` → Show report.
+**Show in demo:** `/evidence/:id` → Takedown packet → Mark filed; the signed-out home page lists active campaigns.
 
 ## R4 — Role-based access & evidence protection (7 pts, MC-3)
 
 | Done when | Where to click | Status |
 |---|---|---|
-| Roles (analyst, admin); wrong role blocked | Keys: `demo` read-only (writes → 405), `admin` has no org data (→ 404), `org` = analyst. RLS isolates every org table. | Ready (we return 405/404, not 403 — note the rubric says 403) |
+| Roles (analyst, admin); wrong role blocked | Keys: `demo` read-only (writes → 405), `admin`/`superadmin` platform (→ 404 for org data), `org` = analyst. The audit log returns an explicit **403** for a wrong authenticated role. RLS isolates every org table. | Ready |
 | Inputs validated; endpoints rate-limited (429) | Pydantic v2 validates every body; every org route is rate-limited per key via Redis, returns **429 + Retry-After**. | Ready |
 | Secrets in .env; sensitive fields not exposed | Keys/signing key in settings/.env; only hashes on-chain; decoy event headers redacted before API. | Ready |
-| Audit log of critical actions (user/time/action), admin-viewable | — | **GAP — not built.** Ops log is degradations only, not an action audit. |
+| Audit log of critical actions (user/time/action), admin-viewable | **Super admin panel** → **Audit log**: confirm, report-status, ledger-publish, interdict — actor role, time, target. `GET /audit` (admin/superadmin only; analyst/demo → **403**). Org role may append but can never read it (RLS has no select policy). | Ready (built) |
 
-**Show in demo:** sign in as demo (read-only) then org; trigger 429 by spamming; **audit log view TODO**.
+**Show in demo:** sign in as demo (read-only, writes → 405) then org; trigger 429 by spamming; open the super admin panel → **Audit log** (an org key gets 403).
 
 ## R5 — Telugu & Hindi + accessible app (5 pts, MC-4)
 
 | Done when | Where to click | Status |
 |---|---|---|
-| EN / TE / HI on every screen, language switch | — | **GAP — not built.** No i18n in the console. |
-| Alerts clear without reading (icon/colour/voice) | Status indicators + colours exist; **no voice/buzzer cue.** | Partial |
-| Works at 360px; Lighthouse/a11y ≥90 | Responsive layout exists; **not measured.** | Verify |
-| ≤5-step onboarding, replayable | **How it works** (`/tour`) — the spotlight tour, replayable. | Ready (1 of 4) |
+| EN / TE / HI on every screen, language switch | Language switch (EN / తెలుగు / हिन्दी) in the header on every console page and on the signed-out landing; choice persists. Translated: full nav, the **Live queue** screen (title, filters, columns, status), status labels. Deeper screens (drawer internals, metrics, campaigns, ledger, evidence, landing prose) still English — the i18n layer makes extending them a dictionary edit. | Partial (main flow done; tail is dictionary work) |
+| Alerts clear without reading (icon/colour/voice) | Status indicators + colours, plus a **Voice alerts** toggle on the queue that speaks new confirmed-domain alerts in the chosen language (Web Speech, te-IN/hi-IN). | Ready (built) |
+| Works at 360px; Lighthouse/a11y ≥90 | Responsive layout exists; **measure with Lighthouse before MC-4.** | Verify |
+| ≤5-step onboarding, replayable | **How it works** (`/tour`) — the spotlight tour, replayable. | Ready |
 
-**Show in demo:** `/tour` works; language switch + voice **TODO**.
+**Show in demo:** switch to తెలుగు in the header → nav and the queue translate; turn Voice alerts on and it speaks; `/tour` replays.
 
 ## NFR — performance, tests, one-command (4 pts, MC-4)
 
@@ -75,12 +75,19 @@
 
 ---
 
-## The two real gaps to close
+## Status of the two gaps (closed 2026-12-19)
 
-1. **R4 — action audit log** (7 pts, MC-3). An append-only log of critical actions
-   (who, when, what: sign-in, confirm, publish to ledger, generate report, anchor),
-   viewable only by admin. No new dependency; fits the pinned stack.
-2. **R5 — Telugu/Hindi + voice** (5 pts, MC-4). Needs `react-i18next` (not in the
-   pinned stack — requires an explicit decision) plus the Web Speech API for the cue.
+1. **R4 — action audit log** (7 pts, MC-3). **Built.** `audit_log` table (RLS: org
+   appends, only admin reads), recording on confirm / report-status / ledger-publish /
+   interdict; `GET /audit` (admin/superadmin, 403 for a wrong role); viewable in the
+   super admin panel. No new dependency.
+2. **R5 — Telugu/Hindi + voice** (5 pts, MC-4). **Home-rolled i18n** (owner decision
+   2026-12-19 — no `react-i18next`, keeps the pinned stack): switcher + dictionary +
+   `useT`, Web Speech for the voice cue. Main flow (nav + live queue) is translated and
+   the cue speaks; translating the remaining screens is a dictionary edit, not new code.
 
-Everything else is clickable today.
+## Still to verify before MC-4
+
+- R5 a11y: run Lighthouse at 360px (expect ≥90 or no critical issues).
+- NFR: scan speed `scripts/bench_triage.py` (triage is the <10s scan; confirmation is the
+  <20s deep fetch); E2E `services/tests/test_demo_decoy_flow.py`; confirm pytest coverage ≥60%.
