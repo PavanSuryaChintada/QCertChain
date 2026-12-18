@@ -61,6 +61,33 @@ def kit_for(sector: str | None) -> str:
                                      collector=COLLECTOR, ref="x"))
 
 
+def render_screenshots(pages: list[FetchedPage]) -> None:
+    """Render each confirmed seed page's kit HTML to a PNG, in-process and offline (set_content, no network): a
+    faithful picture of the dom.html already in the bundle, not a fabricated image. Best-effort — if Playwright or
+    its browser is unavailable, pages keep screenshot=None and the bundle stays screenshot-less, exactly as before."""
+    if not pages:
+        return
+    try:
+        from playwright.sync_api import sync_playwright
+    except Exception:  # noqa: BLE001 - Playwright not installed: seeds simply carry no screenshot
+        return
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            try:
+                pg = browser.new_page(viewport={"width": 1000, "height": 760})
+                for fp in pages:
+                    try:
+                        pg.set_content(fp.html, wait_until="domcontentloaded", timeout=5000)
+                        fp.screenshot = pg.screenshot(full_page=True, timeout=5000)
+                    except Exception:  # noqa: BLE001 - one page failed to render: leave it screenshot-less
+                        continue
+            finally:
+                browser.close()
+    except Exception:  # noqa: BLE001 - no browser available: fall back to screenshot-less seeds
+        return
+
+
 def seed_campaign(c: sa.Connection, *, label: str, domains: int = 400, ips: int = 12, asns: int = 3,
                   nameservers: int = 4, registrars: int = 3, brands: list[str] | None = None,
                   shared_dns_fraction: float = 0.08, seed: int = 42,
@@ -119,7 +146,8 @@ def seed_campaign(c: sa.Connection, *, label: str, domains: int = 400, ips: int 
         e = Enrichment(ip_addresses=ips, asn=asn, asn_name=f"DOC-AS{asn} (seed)" if asn else None, country="ZZ",
                        nameservers=ns, registrar=registrar, abuse_email=None, registered_at=reg_at,
                        dom_hash=page_kit_hash(html), cert_issuer="Let's Encrypt", partial=True,
-                       errors={"seed": "synthetic: no screenshot, no TLS" + (f"; {note}" if note else "")})
+                       errors={"seed": "synthetic: no live fetch or TLS; page is a render of the kit template"
+                                       + (f"; {note}" if note else "")})
         result = analyze_page(page, name, brand, known, {}, reg_at, "Let's Encrypt", now=now)
         t = triage(name)
         rows.append({"name": name, "etld1": t.etld1, "source": "seed", "ct_seen_at": reg_at,
@@ -166,6 +194,7 @@ def seed_campaign(c: sa.Connection, *, label: str, domains: int = 400, ips: int 
     camp = {r.id: r for r in c.execute(sa.text(
         "select d.id, d.campaign_id, c.label from org_domains d left join campaigns c on c.id = d.campaign_id "
         "where d.id = any(:ids)"), {"ids": sorted(ids.values())})}
+    render_screenshots([pg for n, r, pg, e in staged if n in ids and r.verdict == "confirmed"])
     prepared = [prepare_bundle(ids[n], n, r, pg, e,
                                campaign_id=str(camp[ids[n]].campaign_id) if camp[ids[n]].campaign_id else None,
                                campaign_label=camp[ids[n]].label, evidence_dir=evidence_dir, signing_key_hex=key,
