@@ -19,6 +19,9 @@ function mockApi() {
     if (url.endsWith("/superadmin/orgs")) return json(ORGS);
     if (url.endsWith("/superadmin/orgs/telco-watch/keys")) return json({ org_key: "qcc_org_telco", demo_key: "qcc_demo_telco" });
     if (url.endsWith("/auth/logout")) return new Response(null, { status: 204 });
+    if (url.endsWith("/audit")) return json([
+      { id: 1, at: "2026-12-19T10:00:00Z", actor: "org", action: "confirm_domain", target: "42", context: null, org_name: "Bank One SOC", org_slug: "org1" },
+    ]);
     return json({}, 404);
   });
 }
@@ -41,6 +44,9 @@ it("a super admin session opens the platform panel, not an organisation's consol
   expect(screen.getByRole("heading", { name: "Organisations", level: 1 })).toBeInTheDocument();
   expect(screen.queryByText("console body")).toBeNull();
   expect(screen.getByText("Telecom")).toBeInTheDocument();
+  // the audit log (R4) is on the panel, and the analyst action it records is shown
+  expect(screen.getByRole("heading", { name: "Audit log" })).toBeInTheDocument();
+  expect(await screen.findByText("Confirmed a domain")).toBeInTheDocument();
 });
 
 it("creating an organisation by category shows its two keys", async () => {

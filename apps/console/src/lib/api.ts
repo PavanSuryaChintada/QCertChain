@@ -26,8 +26,11 @@ export const categoryLabel = (c: string): string => CATEGORIES.find((x) => x.val
 export interface PublicOrg { slug: string; name: string; category: Category; demo_key: string | null }
 /** The home page's live panel (GET /certs/public, no key). Candidate names arrive masked by the server. */
 export interface PublicCert { name: string; ts: string }
+/** Active campaigns on the public feed (R3 §4): brand + scale only — never an organisation or a domain name. */
+export interface PublicCampaign { id: string; brands: string[]; domain_count: number; first_seen: string | null; last_seen: string | null }
 export interface PublicFeed {
   mode: "live" | "replay"; connection: string; certs_per_sec: number; recent: PublicCert[]; candidates: PublicCert[];
+  campaigns?: PublicCampaign[];
 }
 export interface SuperOrg {
   slug: string; name: string; category: Category; active: boolean; created_at: string | null; live_keys: number;
@@ -258,6 +261,10 @@ export interface MetricsReport {
   generated_at: string;
 }
 export interface OpsItem { id: number; at: string; channel: string; severity: number; message: string; context: unknown }
+export interface AuditItem {
+  id: number; at: string; actor: string; action: string;
+  target: string | null; context: Record<string, unknown> | null; org_name: string | null; org_slug: string | null;
+}
 
 // ---------- transport ----------
 export class ApiError extends Error {
@@ -375,6 +382,7 @@ export const api = {
   orgKeys: (slug: string) => get<OrgKeys>(`/superadmin/orgs/${encodeURIComponent(slug)}/keys`),
   rotateKey: (slug: string, kind: "org" | "demo") => post<{ kind: string; key: string }>(`/superadmin/orgs/${encodeURIComponent(slug)}/rotate`, { kind }),
   deactivateOrg: (slug: string) => post<{ slug: string; active: boolean }>(`/superadmin/orgs/${encodeURIComponent(slug)}/deactivate`),
+  audit: (signal?: AbortSignal) => get<AuditItem[]>("/audit", signal),
   status: (signal?: AbortSignal) => get<SystemStatus>("/status", signal),
   health: (signal?: AbortSignal) => get<Health>("/health", signal),
   streamState: (signal?: AbortSignal) => get<StreamState>("/stream/state", signal),

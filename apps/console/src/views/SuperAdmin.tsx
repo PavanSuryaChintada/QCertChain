@@ -3,8 +3,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "../components/Button";
 import { Dropdown } from "../components/Dropdown";
 import { PageHeader, Section } from "../components/Page";
+import { Table, type Column } from "../components/Table";
 import { HelpButton } from "../help/HelpPanel";
-import { api, CATEGORIES, categoryLabel, toApiError, type Category, type NewOrg, type OrgKeys, type SuperOrg } from "../lib/api";
+import { api, CATEGORIES, categoryLabel, toApiError, type AuditItem, type Category, type NewOrg, type OrgKeys, type SuperOrg } from "../lib/api";
 import { setKey } from "../lib/auth";
 import { fmtDateTime } from "../lib/format";
 
@@ -58,6 +59,41 @@ function OrgRow({ o, keys, onKeys, onOpen, onRotate, onDeactivate }: {
         </div>
       )}
     </section>
+  );
+}
+
+const ACTION_LABEL: Record<string, string> = {
+  confirm_domain: "Confirmed a domain",
+  report_status: "Changed takedown status",
+  ledger_publish: "Published to the ledger",
+  interdict: "Computed an interdiction",
+};
+
+/** The audit trail (R4): every critical analyst action, newest first. Admin-only — analysts cannot read it back. */
+function AuditLog() {
+  const audit = useQuery({ queryKey: ["audit"], queryFn: ({ signal }) => api.audit(signal), retry: 1, refetchInterval: 15_000 });
+  const columns: Column<AuditItem>[] = [
+    { key: "at", header: "Time", width: 170, render: (r) => fmtDateTime(r.at) },
+    { key: "org", header: "Organisation", width: 160, render: (r) => r.org_name ?? "platform" },
+    { key: "actor", header: "Role", width: 90, render: (r) => (r.actor === "org" ? "analyst" : r.actor) },
+    { key: "action", header: "Action", render: (r) => ACTION_LABEL[r.action] ?? r.action },
+    { key: "target", header: "Target", mono: true, render: (r) => r.target ?? "—",
+      title: (r) => r.target ?? undefined },
+  ];
+  return (
+    <Section id="sec-audit" title="Audit log">
+      <p className="prose ink-2" style={{ marginBottom: 12 }}>
+        Every critical analyst action, newest first — who did it, when, and to what. Append-only; an analyst or
+        read-only key cannot read this trail (403).
+      </p>
+      {audit.isLoading && <p className="t-meta">Loading the audit log</p>}
+      {audit.error && <p className="t-meta">The audit log is unavailable: {toApiError(audit.error).problem.title}.</p>}
+      {audit.data?.length === 0 && <p className="t-meta">No critical actions recorded yet.</p>}
+      {audit.data && audit.data.length > 0 && (
+        <Table label="Audit log" columns={columns} rows={audit.data} rowKey={(r) => r.id}
+               density="compact" virtualizeAbove={200} maxHeight="420px" />
+      )}
+    </Section>
   );
 }
 
@@ -155,6 +191,7 @@ export function SuperAdminPage() {
                       onRotate={(k) => rotate(o, k)} onDeactivate={() => deactivate(o)} />
             ))}
           </Section>
+          <AuditLog />
         </div>
       </main>
     </>
