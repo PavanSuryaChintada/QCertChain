@@ -7,16 +7,19 @@ from __future__ import annotations
 import json
 import time
 
+import sqlalchemy as sa
 from fastapi import APIRouter, Depends
 
-from services.api.deps import get_redis
+from services.api.deps import get_conn, get_redis
 from services.api.routes.stream import read_state
 from services.api.workers.triage_worker import RECENT, RECENT_CANDIDATES, RECENT_CANDIDATES_N, RECENT_N
 
 router = APIRouter()  # no key
 CACHE_S = 2.0
+CAMPAIGN_CACHE_S = 10.0
 HIDDEN = "•" * 6
 _cache: tuple[float, dict] | None = None
+_camp_cache: tuple[float, list] | None = None
 
 
 def mask(name: str, etld1: str | None) -> str:
@@ -36,10 +39,27 @@ async def public_feed(r) -> dict:
             "candidates": [{"name": mask(d["name"], d.get("etld1")), "ts": d["ts"]} for d in cand]}
 
 
+def active_campaigns(c) -> list[dict]:
+    """The shared threat feed (R3 §4): active campaigns across the consortium, at the aggregate a public page may
+    see — the brand under attack, how many domains, when. Never the defending organisation, never a domain name
+    (a candidate is unverified, §2.2). Privileged read; RLS is bypassed on purpose for this cross-org roll-up."""
+    rows = c.execute(sa.text("""
+        select id::text as id, brands, domain_count, first_seen, last_seen
+        from campaigns where status = 'active' and domain_count > 0
+        order by domain_count desc, last_seen desc limit 50""")).mappings()
+    return [{"id": r["id"][:8], "brands": r["brands"] or [], "domain_count": r["domain_count"],
+             "first_seen": r["first_seen"].isoformat() if r["first_seen"] else None,
+             "last_seen": r["last_seen"].isoformat() if r["last_seen"] else None} for r in rows]
+
+
 @router.get("/certs/public")
-async def certs_public(r=Depends(get_redis)) -> dict:
-    global _cache
+async def certs_public(r=Depends(get_redis), c: sa.Connection = Depends(get_conn)) -> dict:
+    """The signed-out home page feed: live certificates, masked candidates, AND the active-campaign threat list
+    (R3 §4). Campaigns change slowly, so they carry their own longer cache."""
+    global _cache, _camp_cache
     now = time.monotonic()
     if _cache is None or now - _cache[0] >= CACHE_S:
         _cache = (now, await public_feed(r))
-    return _cache[1]
+    if _camp_cache is None or now - _camp_cache[0] >= CAMPAIGN_CACHE_S:
+        _camp_cache = (now, active_campaigns(c))
+    return {**_cache[1], "campaigns": _camp_cache[1]}
