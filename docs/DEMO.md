@@ -29,8 +29,9 @@ $env:PYTHONPATH="."; .venv\Scripts\python -m scripts.demo up
 That one command, safe to re-run (nothing starts twice), brings the whole demo up from cold and ends with `READY`:
 
 1. **Starts everything detached**: Docker containers (Redis, certstream; starts Docker Desktop if needed), the demo
-   chain on :8545 with the contracts (addresses are deterministic), the API on :8000, the four workers, the
-   production console on :5180, and a **supervisor** that restarts any of them within 15 s if one dies
+   chain on :8545 with the contracts (addresses are deterministic), the API on :8000, the workers (ingest, triage,
+   enrich, anchor, tunnel, decoy ingest), the isolated decoy containers (decoy routes and OpenCanary on their own
+   Docker network, no published port, no route out), the production console on :5180, and a **supervisor** that restarts any of them within 15 s if one dies
    (`.superpowers/watch.log`). Logs: `.superpowers/<name>.log`. Stop it all with `python -m scripts.demo down`.
 2. **If the chain is new** (it lost its anchors): resets the demo data (admin key, one transaction, demo data
    only: Bank One SOC's 470-domain ICICI-themed campaign, Bank Two SOC's 50-domain HDFC-themed campaign on the same
@@ -135,6 +136,32 @@ Never type the super admin password on camera; sign in before recording. If a ne
 | 8:20 | **Switch to profile B (Bank Two)** | A populated console, Bank Two's own 50-domain campaign | "A second bank. It cannot see Bank One's data: that is a 404, not a 403." |
 | 8:35 | Ledger → paste the kit hash from its own campaign → Look up | Bank One's report: IOC root, kit hash, 470 domains, confidence, reporter, time. **No names, no IPs, no content** | "Bank Two found Bank One's campaign through the ledger, without receiving any of its data. One bank's detection protects the next." |
 | 8:50 | **Corroborate** (or Dispute) | The queued write, signed as Bank Two | "Its signature is its own key's. Nobody can sign as another bank." |
+
+## Optional (2 minutes): decoys, honey tokens and case tokens
+
+Run once off camera, or live in the terminal (needs `scripts.demo up` running):
+
+```
+$env:PYTHONPATH="."; .venv\Scripts\python -m scripts.demo_decoy_flow --live
+```
+
+It makes one seeded, org-private candidate `icici-kyc-decoy-<n>.example` whose page carries exactly one strong
+signal, mints a honey token for it, and has an attacker container on the decoy network fetch `/.env` and then use the
+stolen key. The decoy ingester records both hits; the gate counts them as **one** detector signal; with the page's
+signal that is two independent strong signals, so the domain is confirmed and re-bundled. `scripts.demo up` sets
+`ANCHOR_CASES=true` (unless `.env` sets it), so the anchor worker also mints the case token. Add `--no-docker` to run
+the probe in-process. The names are reserved `.example` names, labelled seed: never present them as live detections.
+
+| Click | On screen | Say |
+|---|---|---|
+| Open the console path the script prints (`/queue?status=all&domain=<id>`) | Confirmed; signals list a decoy hit and a honey-token use, each tagged as one detector | "Its own server fetched our bait and replayed our fake key. That is one signal, never a verdict: the page supplied the other." |
+| Decoy evidence (in the drawer) | The requests: path, time, redacted headers | "The key is never shown or stored, only its hash." |
+| Evidence → Verify | `decoy_events.json` and `honeytoken_events.json` in the tree; root, signature and anchor green | "The decoy log is evidence like the DOM: hashed into the same Merkle root." |
+| Tamper (demo) on `decoy_events.json` | FAIL on that file | |
+| Case token in the drawer header | `Case token #n` and its transaction | "One non-transferable token per confirmed case. It holds the root hash and nothing else." |
+
+No decoy hit, honey-token use or canary alert sends a report, an email or a takedown, or writes to the chain by
+itself.
 
 ## 9:00–10:00 Email correlation (profile A)
 

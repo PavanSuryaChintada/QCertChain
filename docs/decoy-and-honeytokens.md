@@ -57,10 +57,18 @@ it is confirmed.
   ERC-721 token. Its metadata holds only the bundle's root hash, the campaign id and a schema name: no IPs, no page
   content, no WHOIS data.
 
+## Checked on Docker (2026-12-18, local database and chain)
+
+`python -m scripts.demo_decoy_flow --live` against the `deploy/decoy/` containers: the attacker container's requests
+to `/.env` and `/api/v1/keys/list` were logged (`authorization` header stored as `[redacted]`, no key in the log), the
+ingester turned them into one decoy hit and one honey-token use, the domain went from candidate to confirmed, the
+bundle carried `decoy_events.json` and `honeytoken_events.json`, and the anchor worker minted the case token. Verify
+passed; a simulated flip of `decoy_events.json` failed it. From inside the decoy container an outbound request failed
+with "Network is unreachable". OpenCanary's FTP and HTTP logins were ingested with the password stored only as a hash.
+This shows the wiring works. It is not a detection rate.
+
 ## Not implemented
 
 * ERC-7943 (the real-world-asset token interface). Left out on purpose; the decision is pending with our mentor.
 * No decoy is exposed to the internet. That is a separate decision, not made here.
-* The Docker setup (`deploy/decoy/`) is written but has not been run yet. The demo's in-process path uses the same
-  decoy code.
 * We report no detection rates for decoys or tokens: we have no measured data for them yet.
