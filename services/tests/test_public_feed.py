@@ -76,9 +76,13 @@ def test_the_public_feed_needs_no_key(monkeypatch):
     server = fakeredis.FakeServer()
     main.app.dependency_overrides[deps.get_redis] = lambda: fr.FakeRedis(server=server, decode_responses=True)
     monkeypatch.setattr(public, "_cache", None)
+    monkeypatch.setattr(public, "_camp_cache", None)
+    monkeypatch.setattr(public, "active_campaigns", lambda c: [])
+    main.app.dependency_overrides[deps.get_conn] = lambda: None  # no database here: the campaign read is stubbed
     try:
         r = TestClient(main.app).get("/certs/public")
     finally:
         main.app.dependency_overrides.pop(deps.get_redis, None)
+        main.app.dependency_overrides.pop(deps.get_conn, None)
     assert r.status_code == 200
     assert r.json()["recent"] == [] and r.json()["connection"] == "down"

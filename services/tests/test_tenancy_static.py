@@ -67,6 +67,8 @@ def test_only_admin_routes_touch_the_privileged_connection():
             continue
         if deps.require_superadmin in calls:  # the platform panel: organisations and keys, no organisation data
             continue
+        if deps.require_auditor in calls:  # the audit trail: admin-only, spans every org by design (R4 §4)
+            continue
         assert deps.get_conn not in direct, f"{r.path} depends on the privileged connection directly"
         if deps.get_conn in calls:  # only through get_principal (key lookup) and get_scope (binds the org)
             assert deps.get_scope in calls or not any(c is deps.get_conn for c in direct), r.path

@@ -156,6 +156,17 @@ const HELP_ENTRIES = {
     data: "A written description. Live figures are on the Metrics page.",
     notClaimed: "It describes the design. Measured results are only on the Metrics page and in the report.",
   },
+  "/scalability": {
+    title: "Scalability",
+    terms: ["ct", "triage", "strongSignal"],
+    what: "How the pipeline handles more load: add processes and workers, never rebuild.",
+    read: [
+      { label: "Funnel", text: "The cheap name filter sees the whole stream; only what it nominates reaches the slower page-fetch gate." },
+      { label: "Scaling", text: "Each stage grows by adding stateless processes behind the queue." },
+    ],
+    data: "A written description. Live figures are on the Metrics page.",
+    notClaimed: "It describes the design. Measured results are only on the Metrics page and in the report.",
+  },
   "/tour": {
     title: "How it works",
     what: "A guided tour of the real console: each step opens a page and highlights the part that matters.",

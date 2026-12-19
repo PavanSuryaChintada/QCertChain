@@ -117,3 +117,16 @@ def sweep(s: Scope, campaign_id: str) -> dict | None:
     else:
         out["cached"] = True
     return out
+
+
+def active_public(c) -> list[dict]:
+    """The shared threat feed (R3 §4): active campaigns across the consortium, at the aggregate a public page may
+    see — the brand under attack, how many domains, when. Never the defending organisation, never a domain name
+    (a candidate is unverified, §2.2). Privileged read; RLS is bypassed on purpose for this cross-org roll-up."""
+    rows = c.execute(sa.text("""
+        select id::text as id, brands, domain_count, first_seen, last_seen
+        from campaigns where status = 'active' and domain_count > 0
+        order by domain_count desc, last_seen desc limit 50""")).mappings()
+    return [{"id": r["id"][:8], "brands": r["brands"] or [], "domain_count": r["domain_count"],
+             "first_seen": r["first_seen"].isoformat() if r["first_seen"] else None,
+             "last_seen": r["last_seen"].isoformat() if r["last_seen"] else None} for r in rows]

@@ -111,7 +111,9 @@ def test_latency_budgets_and_one_data_query_per_endpoint(api, db, world):
                     assert r.status_code == 200, (org, path, r.status_code, r.text[:200])
             finally:
                 stop()
-            data = [s for s, _ in stmts if not s.lstrip().lower().startswith(SCOPE_STMTS)]
+            # the audit-trail append (R4 §4) is a fixed side record, not a data read: not counted against the budget
+            data = [s for s, _ in stmts if not s.lstrip().lower().startswith(SCOPE_STMTS)
+                    and not s.lstrip().lower().startswith("insert into audit_log")]
             p95 = max(v["p95_ms"] for v in timing.summary().values())
             report[f"{org} {method} {path.split('/')[1]}{'/' + path.rsplit('/', 1)[-1] if path.count('/') > 2 else ''}"] = \
                 {"p95_ms": p95, "budget_ms": BUDGET_MS[kind], "within_budget": p95 <= BUDGET_MS[kind],
