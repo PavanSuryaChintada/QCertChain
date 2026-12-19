@@ -8,6 +8,7 @@ export const NAV = [
   { to: "/", label: "Architecture", tkey: "nav.overview", end: true },
   { to: "/tour", label: "How it works", tkey: "nav.tour" },
   { to: "/technical", label: "Technical approach", tkey: "nav.technical" },
+  { to: "/scalability", label: "Scalability", tkey: "nav.scalability" },
   { to: "/queue", label: "Live queue", tkey: "nav.queue" },
   { to: "/campaigns", label: "Campaigns", tkey: "nav.campaigns" },
   { to: "/evidence", label: "Evidence", tkey: "nav.evidence" },

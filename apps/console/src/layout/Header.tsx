@@ -9,6 +9,7 @@ import { LanguageSwitcher } from "../components/LanguageSwitcher";
 const SECTION: Record<string, string> = {
   queue: "Live queue", campaigns: "Campaigns", evidence: "Evidence", email: "Email analyzer", ledger: "Ledger",
   metrics: "Metrics", health: "System health", ops: "Ops log", technical: "Technical approach", tour: "How it works",
+  scalability: "Scalability",
 };
 
 export function Breadcrumb() {

@@ -18,7 +18,7 @@ const DICT: Record<Lang, Record<string, string>> = {
   en: {
     "nav.overview": "Architecture", "nav.queue": "Live queue", "nav.campaigns": "Campaigns", "nav.evidence": "Evidence",
     "nav.email": "Email analyzer", "nav.ledger": "Ledger", "nav.metrics": "Metrics", "nav.ops": "Ops log",
-    "nav.technical": "Technical approach", "nav.tour": "How it works", "nav.health": "System health",
+    "nav.technical": "Technical approach", "nav.scalability": "Scalability", "nav.tour": "How it works", "nav.health": "System health",
     "lang.label": "Language",
     "queue.title": "Live queue",
     "queue.meta": "Nominated by triage from CT and email links. Refreshes every 5s.",
@@ -42,7 +42,7 @@ const DICT: Record<Lang, Record<string, string>> = {
   te: {
     "nav.overview": "నిర్మాణం", "nav.queue": "ప్రత్యక్ష క్యూ", "nav.campaigns": "ప్రచారాలు", "nav.evidence": "సాక్ష్యం",
     "nav.email": "ఇమెయిల్ విశ్లేషణ", "nav.ledger": "లెడ్జర్", "nav.metrics": "కొలమానాలు", "nav.ops": "కార్యకలాపాల లాగ్",
-    "nav.technical": "సాంకేతిక విధానం", "nav.tour": "ఇది ఎలా పనిచేస్తుంది", "nav.health": "సిస్టమ్ స్థితి",
+    "nav.technical": "సాంకేతిక విధానం", "nav.scalability": "స్కేలబిలిటీ", "nav.tour": "ఇది ఎలా పనిచేస్తుంది", "nav.health": "సిస్టమ్ స్థితి",
     "lang.label": "భాష",
     "queue.title": "ప్రత్యక్ష క్యూ",
     "queue.meta": "CT మరియు ఇమెయిల్ లింకుల నుండి ట్రయాజ్ ద్వారా ఎంపిక చేయబడినవి. ప్రతి 5 సెకన్లకు రిఫ్రెష్ అవుతుంది.",
@@ -66,7 +66,7 @@ const DICT: Record<Lang, Record<string, string>> = {
   hi: {
     "nav.overview": "संरचना", "nav.queue": "लाइव क्यू", "nav.campaigns": "अभियान", "nav.evidence": "साक्ष्य",
     "nav.email": "ईमेल विश्लेषक", "nav.ledger": "बहीखाता", "nav.metrics": "मेट्रिक्स", "nav.ops": "ऑप्स लॉग",
-    "nav.technical": "तकनीकी दृष्टिकोण", "nav.tour": "यह कैसे काम करता है", "nav.health": "सिस्टम स्थिति",
+    "nav.technical": "तकनीकी दृष्टिकोण", "nav.scalability": "स्केलेबिलिटी", "nav.tour": "यह कैसे काम करता है", "nav.health": "सिस्टम स्थिति",
     "lang.label": "भाषा",
     "queue.title": "लाइव क्यू",
     "queue.meta": "CT और ईमेल लिंक से ट्राइएज द्वारा चुने गए। हर 5 सेकंड में रिफ़्रेश होता है।",

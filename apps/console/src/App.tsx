@@ -12,6 +12,7 @@ import { MetricsPage } from "./views/Metrics";
 import { HealthPage } from "./views/Health";
 import { OpsLogPage } from "./views/OpsLog";
 import { TechnicalPage } from "./views/Technical";
+import { ScalabilityPage } from "./views/Scalability";
 import { TourOverlay } from "./tour/TourOverlay";
 import { TourStartPage } from "./tour/TourStart";
 import { DomainDrawer } from "./views/DomainDetail";
@@ -37,6 +38,7 @@ export default function App() {
           <Routes>
             <Route path="/" element={<ArchitecturePage />} />
             <Route path="/technical" element={<TechnicalPage />} />
+            <Route path="/scalability" element={<ScalabilityPage />} />
             <Route path="/tour" element={<TourStartPage />} />
             <Route path="/queue" element={<LiveQueuePage />} />
             <Route path="/campaigns" element={<CampaignsPage />} />
