@@ -1,0 +1,57 @@
+{
+ "measured_at": "2026-12-19T19:57:50.341698+00:00",
+ "budget_s": 10.0,
+ "n": 5,
+ "p50_s": 10.21,
+ "max_s": 23.84,
+ "all_within_budget": false,
+ "browser_launch_s": 6.5,
+ "sites": [
+  {
+   "domain": "example.com",
+   "seconds": 9.89,
+   "within_budget": true,
+   "verdict": "dismissed",
+   "triage_score": 0.0,
+   "screenshot": true,
+   "fetched_via": "playwright"
+  },
+  {
+   "domain": "wikipedia.org",
+   "seconds": 9.77,
+   "within_budget": true,
+   "verdict": "candidate",
+   "triage_score": 0.0,
+   "screenshot": true,
+   "fetched_via": "playwright"
+  },
+  {
+   "domain": "python.org",
+   "seconds": 10.21,
+   "within_budget": false,
+   "verdict": "dismissed",
+   "triage_score": 0.0,
+   "screenshot": true,
+   "fetched_via": "playwright"
+  },
+  {
+   "domain": "sbi.co.in",
+   "seconds": 20.39,
+   "within_budget": false,
+   "verdict": "unreachable",
+   "triage_score": 0.0,
+   "screenshot": true,
+   "fetched_via": "playwright"
+  },
+  {
+   "domain": "icicibank.com",
+   "seconds": 23.84,
+   "within_budget": false,
+   "verdict": "candidate",
+   "triage_score": 0.0,
+   "screenshot": true,
+   "fetched_via": "playwright"
+  }
+ ],
+ "method": "scripts/bench_scan.py: triage + services.enrich.confirm.confirm (the worker's code), sequential, browser already running (as in the worker); browser_launch_s is the one-off start"
+}
