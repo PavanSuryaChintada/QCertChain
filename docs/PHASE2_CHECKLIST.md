@@ -69,7 +69,7 @@
 | Done when | Where to click | Status |
 |---|---|---|
 | Scan a site < 10 s | Triage (the scan of a certificate) is ~0.3 ms median. The full page fetch + verdict (`scripts/bench_scan.py`, `reports/scan_bench.json`, warm browser, loaded laptop): p50 **10.2 s**, 2 of 5 under 10 s, max 23.8 s on an unreachable site. Within the 20 s confirmation target except unreachable hosts. | Partial (measured; not under 10 s every time) |
-| Tests ≥60% of Phase-2 logic, one command | `pytest` (services) + `vitest run` (console); four release-gate tests. | Ready (confirm coverage number) |
+| Tests ≥60% of Phase-2 logic, one command | `pytest` (services) + `vitest run` (console); four release-gate tests. Line coverage of `services` + `packages`: **68%** (1,006 unit tests, DB/chain/network tests excluded; HTML in `reports/coverage/`). Console: 172 vitest tests. | Ready |
 | ≥1 end-to-end test of the main flow | `services/tests/test_demo_decoy_flow.py` (candidate → evidence gate → confirmed only with a strong page signal → sealed bundle verifies). | Ready |
 | One-command setup + README | `scripts.demo up`; README + docker compose. | Ready |
 

@@ -50,7 +50,7 @@ def test_tour_signed_out_to_the_end_with_help_on_every_page():
         # home page's list of read-only keys
         page.goto(CONSOLE + "/technical")
         expect(page.get_by_role("heading", name="Technical approach", level=1)).to_be_visible(timeout=30_000)
-        page.goto(CONSOLE + "/tour")
+        page.goto(CONSOLE + "/tour?full=1")  # /tour alone is the 5-step onboarding
         expect(page.get_by_test_id("tour-note")).to_be_visible()
         page.get_by_role("button", name="Sign in to Bank One SOC (read-only)").click(timeout=60_000)
 

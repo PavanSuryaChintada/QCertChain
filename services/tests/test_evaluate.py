@@ -17,9 +17,16 @@ def test_percentiles():
     assert pct([1, 2, 3, 4, 5], .5) == 3 and pct([1, 2, 3, 4, 100], .95) == 100
 
 
-def test_no_balanced_precision_anywhere():
+def test_balanced_precision_only_beside_the_base_rate_figure():
+    """Owner decision 2026-12-20: the rubric's balanced figures are reported, but only from rubric_balanced and only
+    pointing at the 1-in-1000 operating number (MODELS.md §0); no other section computes them."""
+    import re
+
     src = open("scripts/evaluate.py", encoding="utf-8").read()
-    assert "balanced" not in src.replace("Balanced-set precision is never computed", "")
+    own = re.search(r"\ndef rubric_balanced\(.*?(?=\n(?:def |@))", src, re.S).group(0)
+    assert "precision_at_1_in_1000_base_rate" in own
+    rest = src.replace(own, "").replace("Balanced-set precision is never computed", "")
+    assert rest.count("balanced") == rest.count("rubric_balanced"), "balanced figures outside rubric_balanced"
 
 
 def test_confirmation_eval_covers_modern_js_kits(monkeypatch):
