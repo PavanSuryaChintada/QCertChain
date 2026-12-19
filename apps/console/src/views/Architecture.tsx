@@ -193,8 +193,8 @@ function Scaling() {
         <li className="arch-step">
           <p className="arch-step-title">Triage carries the firehose</p>
           <p className="prose ink-2">A pure-maths name score at under 2 ms each handles the ~200,000 certificates a
-            minute and passes only the suspects downstream — a tiny fraction of the stream. This stage is not the
-            bottleneck.</p>
+            minute and passes only the suspects downstream — under 1% of the stream (the phishing base rate is ~0.1%,
+            about 1 in 1,000). This stage is not the bottleneck.</p>
         </li>
         <li className="arch-step">
           <p className="arch-step-title">The confirmation gate is the bottleneck</p>
