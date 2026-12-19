@@ -3,6 +3,8 @@
  * context is lighter than react-i18next for three static languages. `t(key)` falls back English → key, so a screen
  * that has not been translated yet shows English rather than a blank. Web Speech reads an alert aloud (te-IN/hi-IN).
  */
+import { watchTranslation } from "./domTranslate";
+import { HI, TE } from "./strings";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 export type Lang = "en" | "te" | "hi";
@@ -108,6 +110,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     document.documentElement.lang = lang;
     try { localStorage.setItem(STORE_KEY, lang); } catch { /* private mode: language just resets next visit */ }
   }, [lang]);
+  useEffect(() => watchTranslation(document.body, lang === "te" ? TE : lang === "hi" ? HI : null), [lang]);
   const t = useCallback((key: string, vars?: Vars) => fill(DICT[lang][key] ?? DICT.en[key] ?? key, vars), [lang]);
   const value = useMemo(() => ({ lang, setLang: setLangState, t }), [lang, t]);
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
