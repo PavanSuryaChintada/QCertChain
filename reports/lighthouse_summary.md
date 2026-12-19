@@ -4,8 +4,8 @@ Lighthouse 12, emulated mobile 360×740, run 2026-12-20. Raw reports are generat
 
 | Page | Accessibility | Best practices | Performance |
 |---|---|---|---|
-| lighthouse\architecture | **92** | 100 | 68 |
-| lighthouse\landing | **92** | 100 | 54 |
-| lighthouse\metrics | **92** | 100 | 64 |
+| architecture | **92** | 100 | 68 |
+| landing | **92** | 100 | 54 |
+| metrics | **92** | 100 | 64 |
 
 **R5.3 is met:** accessibility ≥ 90 on every page (target ≥ 90), no critical accessibility issues after the caption-contrast and definition-list fixes (commit `55b8b45`). Performance 54–68 is measured on a laptop running the full stack; it is not an R5 criterion. No horizontal scroll at 360 px.
