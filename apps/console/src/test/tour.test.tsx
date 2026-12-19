@@ -75,7 +75,7 @@ it("the arriving-certificates steps ask the queue for All (its default is Confir
 
 it("start opens step one; Next and Back move between pages; the last step ends the tour", async () => {
   const { result } = renderHook(() => ({ tour: useTour(), loc: useLocation() }), { wrapper: wrap(reads()) });
-  await act(async () => { await result.current.tour.start(); });
+  await act(async () => { await result.current.tour.start({ full: true }); });
   expect(result.current.tour.state).toMatchObject({ active: true, index: 0 });
   expect(result.current.loc.pathname).toBe("/");
   for (let i = 1; i <= 4; i++) act(() => result.current.tour.next());
@@ -113,4 +113,13 @@ it("starting the tour only reads (every request is a GET)", async () => {
   await act(async () => { await result.current.start(); });
   expect(f).toHaveBeenCalled();
   for (const [, init] of f.mock.calls) expect(((init as RequestInit | undefined)?.method ?? "GET").toUpperCase()).toBe("GET");
+});
+
+it("the onboarding is at most five steps and /tour?full=1 plays every step", async () => {
+  const { QUICK_STEPS } = await import("../tour/steps");
+  expect(QUICK_STEPS.length).toBeLessThanOrEqual(5);
+  expect(QUICK_STEPS.every(Boolean)).toBe(true);
+  const { result } = renderHook(() => useTour(), { wrapper: wrap(reads()) });
+  await act(async () => { await result.current.start({ full: true }); });
+  expect(result.current.steps).toBe(STEPS);
 });

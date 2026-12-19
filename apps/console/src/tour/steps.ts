@@ -105,6 +105,10 @@ export const STEPS: TourStep[] = [
 ];
 
 /** The GET-only reads the tour needs; injected so tests can stub them. */
+/** The onboarding (R5: at most five steps): /tour plays these; /tour?full=1 plays every step. */
+export const QUICK_STEPS: TourStep[] = ["pipeline", "confirmed", "budget", "evidence", "ledger"]
+  .map((id) => STEPS.find((s) => s.id === id)!);
+
 export interface TourReads {
   campaigns: (p: { limit?: number }, signal?: AbortSignal) => Promise<Page<Campaign>>;
   graph: (id: string, signal?: AbortSignal) => Promise<CampaignGraph>;

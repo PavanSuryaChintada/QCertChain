@@ -7,7 +7,7 @@ import { Dropdown } from "../components/Dropdown";
 import { ScoreBreakdown } from "../components/ScoreBreakdown";
 import { GLOSSARY } from "../explain/glossary";
 import type { Campaign, DomainDetail, Page } from "../lib/api";
-import { STEPS, type TourReads } from "../tour/steps";
+import { QUICK_STEPS as STEPS, type TourReads } from "../tour/steps";
 import { TourOverlay } from "../tour/TourOverlay";
 import { TourProvider, useTour } from "../tour/TourProvider";
 import { LedgerPage } from "../views/Ledger";

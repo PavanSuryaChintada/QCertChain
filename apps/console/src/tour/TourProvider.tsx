@@ -1,11 +1,12 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
-import { STEPS, resolveCtx, type TourCtx, type TourReads, type TourStep } from "./steps";
+import { QUICK_STEPS, STEPS, resolveCtx, type TourCtx, type TourReads, type TourStep } from "./steps";
 
 const STORAGE = "qcertchain.tour";
 
-export interface TourState { active: boolean; index: number; ctx: TourCtx }
+export interface TourState { active: boolean; index: number; ctx: TourCtx; full?: boolean }
+const stepsOf = (s: TourState) => (s.full ? STEPS : QUICK_STEPS);
 const IDLE: TourState = { active: false, index: 0, ctx: {} };
 
 // Per tab: a reload (or signing in) resumes the tour where it was. Blocked storage means memory only.
@@ -14,7 +15,7 @@ function load(): TourState {
     const raw = window.sessionStorage.getItem(STORAGE);
     const s = raw ? { ...IDLE, ...(JSON.parse(raw) as Partial<TourState>) } : IDLE;
     // a position saved by an older version of the tour may no longer exist: start idle rather than break the page
-    if (Number.isInteger(s.index) && s.index >= 0 && s.index < STEPS.length) return s;
+    if (Number.isInteger(s.index) && s.index >= 0 && s.index < stepsOf(s).length) return s;
   } catch {
     /* blocked or corrupt: start idle */
   }
@@ -35,7 +36,7 @@ export interface Tour {
   steps: TourStep[];
   starting: boolean;
   /** `replace`: the first step replaces the current entry (from /tour, so browser Back does not restart the tour) */
-  start: (opts?: { replace?: boolean }) => Promise<void>;
+  start: (opts?: { replace?: boolean; full?: boolean }) => Promise<void>;
   next: () => void;
   back: () => void;
   exit: () => void;
@@ -60,15 +61,15 @@ export function TourProvider({ children, reads = api }: { children: ReactNode; r
   const go = useCallback((s: TourState, replace = false) => {
     setState(s);
     save(s);
-    if (s.active) navRef.current(STEPS[s.index].route(s.ctx), { replace });
+    if (s.active) navRef.current(stepsOf(s)[s.index].route(s.ctx), { replace });
   }, []);
 
-  const start = useCallback(async (opts?: { replace?: boolean }) => {
+  const start = useCallback(async (opts?: { replace?: boolean; full?: boolean }) => {
     if (busy.current) return; // StrictMode runs effects twice; one tour at a time
     busy.current = true;
     setStarting(true);
     try {
-      go({ active: true, index: 0, ctx: await resolveCtx(readsRef.current) }, opts?.replace ?? false);
+      go({ active: true, index: 0, ctx: await resolveCtx(readsRef.current), full: opts?.full }, opts?.replace ?? false);
     } finally {
       busy.current = false;
       setStarting(false);
@@ -79,7 +80,7 @@ export function TourProvider({ children, reads = api }: { children: ReactNode; r
   const next = useCallback(() => {
     const s = cur.current;
     if (!s.active) return;
-    if (s.index >= STEPS.length - 1) exit();
+    if (s.index >= stepsOf(s).length - 1) exit();
     else go({ ...s, index: s.index + 1 });
   }, [go, exit]);
   const back = useCallback(() => {
@@ -87,7 +88,7 @@ export function TourProvider({ children, reads = api }: { children: ReactNode; r
     if (s.active && s.index > 0) go({ ...s, index: s.index - 1 });
   }, [go]);
 
-  const value = useMemo<Tour>(() => ({ state, steps: STEPS, starting, start, next, back, exit }),
+  const value = useMemo<Tour>(() => ({ state, steps: stepsOf(state), starting, start, next, back, exit }),
     [state, starting, start, next, back, exit]);
   return <TourContext.Provider value={value}>{children}</TourContext.Provider>;
 }
