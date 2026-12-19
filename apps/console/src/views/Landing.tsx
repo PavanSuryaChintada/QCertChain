@@ -255,6 +255,13 @@ function HowWeScale() {
         all the cost — so we spend heavy compute only on the few that matter, cache the hot set, and keep headroom for
         a spike.
       </p>
+      <p className="timing-summary">
+        <span className="timing-summary-num">under 1%</span>
+        <span>of the certificate firehose reaches the expensive stage. About 99.9% of certificates are benign and ~0.1%
+          are phishing — that base rate is our scaling ratio: the cheap triage filter absorbs almost all the load and
+          passes under 1% to the browser gate (a few candidates a minute on our live capture). It's Pareto taken to the
+          extreme — the vital few here are a fraction of a percent, not the usual 20%.</span>
+      </p>
       <ol className="landing-steps">
         <li>
           <p className="landing-step-title">Spend compute on the vital few</p>
