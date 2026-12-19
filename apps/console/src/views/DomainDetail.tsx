@@ -147,6 +147,7 @@ export function DomainBody({ d }: { d: D }) {
           <Button size="sm" onClick={() => reconfirm.mutate()} disabled={reconfirm.isPending}>Re-check the page</Button>
           {d.campaign_id && <Link className="btn btn-sm" to={`/campaigns/${encodeURIComponent(d.campaign_id)}`}>Open campaign</Link>}
           {d.evidence_bundle_id && <Link className="btn btn-sm" to={`/evidence/${encodeURIComponent(d.evidence_bundle_id)}`}>Open evidence</Link>}
+          {d.evidence_bundle_id && <Link className="btn btn-sm" to={`/evidence/${encodeURIComponent(d.evidence_bundle_id)}`}>Takedown report</Link>}
         </div>
       </div>
       {c?.screenshot_url && (

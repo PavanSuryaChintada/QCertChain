@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useParams } from "react-router-dom";
-import { api, isUnavailable, toApiError, type Backend, type Benchmark, type BenchmarkRow, type Campaign, type CampaignGraph, type Formulation,
+import { Link, useParams } from "react-router-dom";
+import { api, isUnavailable, toApiError, type Backend, type Benchmark, type BenchmarkRow, type Campaign, type CampaignGraph, type EvidenceSummary, type Formulation,
   type Scaling, type Sweep, type SweepPoint, type Unavailable } from "../lib/api";
 import { choose, fmtBig, fmtDateTime, fmtInt, fmtLongDuration, fmtMs, fmtNum, fmtPct, searchSpaceExponent, sentence } from "../lib/format";
 import { type ViewState, useDebounced, useLiveQuery, useNow } from "../lib/viewState";
@@ -464,6 +464,39 @@ function CampaignHeader({ c }: { c: Campaign }) {
   );
 }
 
+/** The campaign's generated abuse reports — one per confirmed domain, each for its registrar/host. The entry point
+ *  the analyst was missing: report the whole campaign from one place. QCertChain never submits (CLAUDE.md §2.1). */
+function CampaignReports({ campaignId }: { campaignId: string }) {
+  const q = useLiveQuery<EvidenceSummary[]>({ queryKey: ["campaign-reports", campaignId],
+    queryFn: (s) => api.evidenceList(200, s), isEmpty: () => false, staleTime: 30_000 });
+  const rows = (q.data ?? []).filter((b) => b.campaign_id === campaignId);
+  return (
+    <Section id="sec-reports" title="Takedown reports">
+      <p className="prose ink-2" style={{ marginBottom: 12 }}>
+        Every confirmed domain in this campaign has a generated abuse report for its registrar or host. QCertChain
+        never submits them — open one to review, copy and record its filing status. Filing against the shared
+        infrastructure in the interdiction set above takes the whole campaign down at once.
+      </p>
+      {q.state.kind === "error" ? <p className="t-meta">The reports are unavailable right now.</p>
+        : rows.length === 0 ? <p className="t-meta">No evidence bundles for this campaign yet.</p>
+        : (
+          <table className="tbl" aria-label="Takedown reports">
+            <colgroup><col /><col style={{ width: 180 }} /></colgroup>
+            <thead><tr><th>Domain</th><th>Report</th></tr></thead>
+            <tbody>
+              {rows.map((b) => (
+                <tr key={b.bundle_id}>
+                  <td className="mono">{b.domain ?? b.bundle_id.slice(0, 8)}</td>
+                  <td><Link className="link" to={`/evidence/${encodeURIComponent(b.bundle_id)}`}>Open takedown report</Link></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+    </Section>
+  );
+}
+
 export function CampaignDetailPage() {
   const { id = "" } = useParams();
   // All four requests start together: no waterfall.
@@ -483,6 +516,7 @@ export function CampaignDetailPage() {
       ) : (
         <div className="panel" style={{ height: 480, marginBottom: 24, background: "var(--sunken)" }} aria-busy="true" aria-label="Loading the campaign graph" />
       )}
+      <CampaignReports campaignId={id} />
       <FormulationSection campaignId={id} />
     </div>
   );
