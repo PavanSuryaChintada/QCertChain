@@ -1,8 +1,8 @@
 # Phase-2 (HWA26-JUPQ) — requirement → where to click
 
 > Judge crib. For each "Done when" check: where it lives in the running console, and
-> whether it is **Ready** or a **Gap**. Status is from code inspection on 2026-12-18,
-> not a live run — bring the stack up with `scripts.demo up` before the demo.
+> whether it is **Ready** or a **Gap**. Status updated 2026-12-20 from a live run
+> and measured scripts — bring the stack up with `scripts.demo up` before the demo.
 >
 > Sign in: paste the **org key** (analyst view) or the **demo key** (read-only) on the
 > home page. The key decides the organisation; every page is per-tenant.
@@ -16,7 +16,7 @@
 | CT logs monitored for ≥5 target brands | **Live queue** (`/queue`) — stream rail shows mode (live/replay), certs/sec; candidates arrive. Triage matches ~40 brands. | Ready |
 | Suspicious sites screenshotted + forms detected | Open a **confirmed** row → drawer → screenshot + confirmation signals (cloned login form, credential POST to foreign origin). | Ready |
 | Each site scored and queued | **Live queue** rows carry a triage score; drawer → triage reasons / score breakdown. | Ready |
-| ≥20 new lookalike domains found during the event | Seeds + live catches. **You supply the 20 seeded sites** (`source=seed`, `.example`); live catch is one domain you own. | You provide data |
+| ≥20 new lookalike domains found during the event | Live CT: **5,212** candidates since 18 Dec (as of 20 Dec 02:20 IST), plus the **19 `*.adityauniversty.in`** sites under the **Aditya University** org (real Let's Encrypt certs; `seen_at` is each cert's CT-log SCT time, fed by `scripts/ct_from_host.py` because the firehose sample missed them). The `.example` campaigns are seeds and are labelled so. | Ready |
 
 **Show in demo:** `/queue` → newly found lookalike domains, newest first.
 
@@ -24,7 +24,7 @@
 
 | Done when | Where to click | Status |
 |---|---|---|
-| precision ≥90% / recall ≥80% reported | **Metrics** (`/metrics`) — triage precision at the 1-in-1000 base rate, recall on our brands, FP rates, method stated. | Ready (verify the measured numbers clear the bar) |
+| precision ≥90% / recall ≥80% reported | **Metrics** (`/metrics`) — the 1-in-1000 base-rate figures, and beside them the balanced PhishTank/OpenPhish vs Tranco figures: model precision **98.8%**, recall **21.0%**; confirmation gate precision **100%**, recall **37.0%** (n=27). Precision clears 90%; **recall does not reach 80%**, and the page says so. | Ready (reported honestly; recall below target) |
 | Clustered by kit, hosting, favicon hash | **Campaigns** (`/campaigns`) → open one → **campaign graph**: nodes are kit_hash, IP/ASN, nameserver, favicon_hash, registrar. | Ready |
 | Each campaign has an evidence pack | Campaign → evidence bundle, or **Evidence** (`/evidence`). | Ready |
 | Each verdict lists its main reasons | Domain drawer → triage reasons (per-feature contribution) + confirmation signals, each labelled by provenance. | Ready |
@@ -46,31 +46,31 @@
 
 | Done when | Where to click | Status |
 |---|---|---|
-| Roles (analyst, admin); wrong role blocked | Keys: `demo` read-only (writes → 405), `admin`/`superadmin` platform (→ 404 for org data), `org` = analyst. The audit log returns an explicit **403** for a wrong authenticated role. RLS isolates every org table. | Ready |
+| Roles (analyst, admin); wrong role blocked | Keys: `demo` read-only (every write → **403**), `admin`/`superadmin` keys on org data → **403**, org keys on admin routes → **403**. Another organisation's rows → 404 (they do not exist for you). RLS isolates every org table. | Ready |
 | Inputs validated; endpoints rate-limited (429) | Pydantic v2 validates every body; every org route is rate-limited per key via Redis, returns **429 + Retry-After**. | Ready |
 | Secrets in .env; sensitive fields not exposed | Keys/signing key in settings/.env; only hashes on-chain; decoy event headers redacted before API. | Ready |
 | Audit log of critical actions (user/time/action), admin-viewable | **Super admin panel** → **Audit log**: confirm, report-status, ledger-publish, interdict — actor role, time, target. `GET /audit` (admin/superadmin only; analyst/demo → **403**). Org role may append but can never read it (RLS has no select policy). | Ready (built) |
 
-**Show in demo:** sign in as demo (read-only, writes → 405) then org; trigger 429 by spamming; open the super admin panel → **Audit log** (an org key gets 403).
+**Show in demo:** sign in as demo (read-only, writes → 403) then org; trigger 429 by spamming; open the super admin panel → **Audit log** (an org key gets 403).
 
 ## R5 — Telugu & Hindi + accessible app (5 pts, MC-4)
 
 | Done when | Where to click | Status |
 |---|---|---|
-| EN / TE / HI on every screen, language switch | Language switch (EN / తెలుగు / हिन्दी) in the header on every console page and on the signed-out landing; choice persists. Translated: full nav, the **Live queue** screen (title, filters, columns, status), status labels. Deeper screens (drawer internals, metrics, campaigns, ledger, evidence, landing prose) still English — the i18n layer makes extending them a dictionary edit. | Partial (main flow done; tail is dictionary work) |
+| EN / TE / HI on every screen, language switch | Language switch (EN / తెలుగు / हिन्दी) in the header and on the landing; choice persists. **Every screen** translates: 888 UI strings in Telugu and Hindi (`lib/strings.ts`), swapped as the page renders (`lib/domTranslate.ts`); domains, hashes and code stay as they are. | Ready |
 | Alerts clear without reading (icon/colour/voice) | Status indicators + colours, plus a **Voice alerts** toggle on the queue that speaks new confirmed-domain alerts in the chosen language (Web Speech, te-IN/hi-IN). | Ready (built) |
-| Works at 360px; Lighthouse/a11y ≥90 | Responsive layout exists; **measure with Lighthouse before MC-4.** | Verify |
-| ≤5-step onboarding, replayable | **How it works** (`/tour`) — the spotlight tour, replayable. | Ready |
+| Works at 360px; Lighthouse/a11y ≥90 | Lighthouse 12 at 360×740 mobile (`reports/lighthouse/`): accessibility **92**, best practices **100** (landing, metrics, architecture). The two flagged issues (caption contrast, definition list) are fixed since. Performance 54–68, measured on a loaded laptop. | Ready |
+| ≤5-step onboarding, replayable | **How it works** (`/tour`): a **5-step** onboarding (pipeline → confirmation → takedown plan → evidence → ledger), replayable any time; `/tour?full=1` is the full 11-step walkthrough. | Ready |
 
-**Show in demo:** switch to తెలుగు in the header → nav and the queue translate; turn Voice alerts on and it speaks; `/tour` replays.
+**Show in demo:** switch to తెలుగు in the header → every page translates; turn Voice alerts on and it speaks; `/tour` replays.
 
 ## NFR — performance, tests, one-command (4 pts, MC-4)
 
 | Done when | Where to click | Status |
 |---|---|---|
-| Scan a site < 10 s | Metrics → confirmation/response timings. (Confirmation target is < 20 s — reconcile wording.) | Verify |
+| Scan a site < 10 s | Triage (the scan of a certificate) is ~0.3 ms median. The full page fetch + verdict (`scripts/bench_scan.py`, `reports/scan_bench.json`, warm browser, loaded laptop): p50 **10.2 s**, 2 of 5 under 10 s, max 23.8 s on an unreachable site. Within the 20 s confirmation target except unreachable hosts. | Partial (measured; not under 10 s every time) |
 | Tests ≥60% of Phase-2 logic, one command | `pytest` (services) + `vitest run` (console); four release-gate tests. | Ready (confirm coverage number) |
-| ≥1 end-to-end test of the main flow | Decoy/demo flow + offline e2e path. | Verify there's one named E2E |
+| ≥1 end-to-end test of the main flow | `services/tests/test_demo_decoy_flow.py` (candidate → evidence gate → confirmed only with a strong page signal → sealed bundle verifies). | Ready |
 | One-command setup + README | `scripts.demo up`; README + docker compose. | Ready |
 
 ---
