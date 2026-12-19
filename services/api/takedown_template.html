@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<!-- QCertChain takedown report. Filled by services/api/takedown.py (string.Template); every value is HTML-escaped. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>QCertChain takedown report</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm 20mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: #14202B; font: 10.5px/1.5 "IBM Plex Sans", "Segoe UI", Arial, sans-serif; }
+  h1 { font-size: 20px; line-height: 26px; margin: 0; font-weight: 600; }
+  h2 { font-size: 14px; line-height: 20px; margin: 22px 0 6px; font-weight: 600; }
+  h3 { font-size: 11.5px; margin: 14px 0 4px; font-weight: 600; }
+  p { margin: 0 0 6px; }
+  .meta { color: #4A5864; }
+  .mono { font-family: "IBM Plex Mono", Consolas, monospace; }
+  .rule { border-top: 2px solid #14202B; margin: 10px 0 12px; }
+  .counts { display: flex; border: 1px solid #D2D9DF; margin: 12px 0; }
+  .counts div { flex: 1; padding: 8px 10px; border-left: 1px solid #D2D9DF; }
+  .counts div:first-child { border-left: 0; }
+  .counts b { display: block; font-size: 18px; line-height: 24px; }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0; }
+  th, td { text-align: left; vertical-align: top; padding: 4px 6px; border-bottom: 1px solid #D2D9DF; }
+  th { font-weight: 600; background: #E6EAEE; }
+  table.kv th { width: 128px; background: none; font-weight: 600; }
+  td.hash { font-family: "IBM Plex Mono", Consolas, monospace; font-size: 8.5px; word-break: break-all; }
+  .status { display: inline-block; padding: 0 6px; border: 1px solid currentColor; font-weight: 600; white-space: nowrap; }
+  .s-ready { color: #A32A20; background: #F7E4E2; }
+  .s-filed { color: #85590A; background: #F6EFE0; }
+  .s-acknowledged { color: #1C4F86; background: #E2EBF4; }
+  .s-taken_down { color: #1C6B4A; background: #E5F0EB; }
+  .urgent { border-left: 4px solid #A32A20; background: #F7E4E2; padding: 8px 10px; margin: 8px 0; }
+  ol { margin: 4px 0 6px; padding-left: 18px; }
+  li { margin-bottom: 3px; }
+  pre { background: #E6EAEE; padding: 8px; margin: 6px 0 0; white-space: pre-wrap; word-break: break-all;
+        font: 8.5px/1.4 "IBM Plex Mono", Consolas, monospace; }
+  .domains { page-break-before: always; }
+  .domain { break-inside: avoid; border-top: 2px solid #14202B; margin-top: 18px; }
+  .domain h2 { margin-top: 6px; }
+  .note { border: 1px solid #D2D9DF; padding: 8px 10px; margin-top: 10px; }
+</style>
+</head>
+<body>
+  <p class="meta">QCertChain · Phishing campaign interdiction</p>
+  <h1>Takedown report</h1>
+  <p class="meta">$org · generated $generated UTC</p>
+  <div class="rule"></div>
+
+  <p>This report lists every domain QCertChain has <b>confirmed</b> as phishing for $org: the page was fetched and
+     evidence was found, not only a name match. Each domain has a sealed evidence bundle (SHA-256 per file, a Merkle
+     root and an Ed25519 signature) and an abuse report ready to send.</p>
+
+  <div class="counts">
+    <div><b>$n_total</b>confirmed domains</div>
+    <div><b>$n_ready</b>ready to file</div>
+    <div><b>$n_filed</b>filed</div>
+    <div><b>$n_acknowledged</b>acknowledged</div>
+    <div><b>$n_taken_down</b>taken down</div>
+  </div>
+
+  <h2>File these now</h2>
+  $urgent
+
+  <h2>Where to report</h2>
+  <ol>
+    <li><b>Registrar abuse desk</b> (address per domain below, from RDAP). The registrar can suspend the domain,
+        which kills the site and every link to it.</li>
+    <li><b>Hosting provider abuse desk</b> (the network that serves the IP, listed under Infrastructure in each
+        report). The host can pull the page even if the domain stays registered.</li>
+    <li><b>Browser blocklists</b>: Google Safe Browsing (safebrowsing.google.com/safebrowsing/report_phish) and
+        Microsoft (microsoft.com/en-us/wdsi/support/report-unsafe-site). Browsers start warning visitors within
+        hours, often before the takedown.</li>
+    <li><b>Industry and national channels</b>: Netcraft (report.netcraft.com), APWG (reportphishing@apwg.org) and,
+        in India, CERT-In (incident@cert-in.org.in).</li>
+  </ol>
+  <p>After each step, record it in the QCertChain console (Evidence → the domain's bundle → Takedown packet):
+     <b>Filed</b> when you send the report, <b>Acknowledged</b> when the desk replies, <b>Taken down</b> when the
+     site no longer resolves or no longer serves the phishing page.</p>
+
+  <h2>Status of every report</h2>
+  <table>
+    <thead><tr><th>Domain</th><th>Brand</th><th>Campaign</th><th>Confirmed</th><th>Status</th></tr></thead>
+    <tbody>$status_rows</tbody>
+  </table>
+
+  <div class="note">QCertChain never sends these reports. A person files each one, and the status recorded here is
+    what that person did. The hashes are not encryption: the recipient reads the report as plain text and uses them
+    only to check the evidence is authentic and unaltered.</div>
+
+  <div class="domains"><p class="meta">Evidence and report text, $detail_scope.</p>$domains</div>
+</body>
+</html>

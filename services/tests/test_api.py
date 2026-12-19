@@ -152,6 +152,25 @@ def test_report_filing_status_tracked_but_never_sent(api, seeded):
     rep = api.get(f"/evidence/{bid}/report").json()
     assert rep["filing_status"] == "filed" and rep["sent"] is False
     assert api.post(f"/evidence/{bid}/report/status", json={"status": "sent"}).status_code == 422
+    assert api.post(f"/evidence/{bid}/report/status", json={"status": "taken_down"}).json()["filing_status"] == "taken_down"
+    assert {b["filing_status"] for b in api.get("/evidence").json()} <= {"ready", "filed", "acknowledged", "taken_down"}
+
+
+def test_takedown_report_lists_confirmed_domains_with_hashes_and_status(api, seeded, monkeypatch):
+    """R3: one document of every confirmed domain: what to file first, its SHA-256s and its tracked status.
+    The HTML is checked (PDF printing is Chromium's job, stubbed here)."""
+    from services.api.routes import evidence as ev
+    monkeypatch.setattr(ev, "to_pdf", lambda html: html.encode("utf-8"))
+    monkeypatch.setattr("services.api.takedown.DETAIL_SHOWN", 1000)  # the filed bundle sorts after the ready ones
+    full, bid = _bundle(api)
+    api.post(f"/evidence/{bid}/report/status", json={"status": "filed"})
+    r = api.get("/evidence/takedown.pdf")
+    assert r.status_code == 200 and r.headers["content-type"] == "application/pdf"
+    html = r.content.decode("utf-8")
+    sha = api.get(f"/evidence/{bid}").json()["artifacts"][0]["sha256"]
+    assert full["name"] in html and sha in html and "File these now" in html
+    assert 's-filed">Filed' in html and "never sends" in html
+    assert api.get("/evidence/takedown.pdf", headers=api.as_("demo1")).status_code == 200  # read-only may read
 
 
 def test_audit_log_records_critical_action_and_is_admin_only(api, seeded):

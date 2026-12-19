@@ -393,6 +393,17 @@ On success: `{"valid": true, "root_matches": true, "signature_valid": true, "fai
 
 **`sent` is always `false` and the database constraint enforces it.** See `CLAUDE.md` §2.1.
 
+`filing_status` is `ready` → `filed` → `acknowledged` → `taken_down`: what a person did with the packet, recorded with
+`POST /evidence/{bundle_id}/report/status {"status": "<one of those>"}`. Never a transmission; `sent` is not a status.
+
+### `GET /evidence/takedown.pdf`
+
+`application/pdf`, downloaded as `qcertchain-takedown-report.pdf`. Every domain the organisation holds **confirmed**
+(newest bundle each, oldest confirmation first): counts by filing status, the reports still `ready` ranked by how long
+the site has been up, where to report (registrar, host, browser blocklists, Netcraft, APWG, CERT-In), then per domain
+its artifact SHA-256s, Merkle root, filing status and the report text. Candidates and dismissed domains never appear.
+Read-only keys may download it. Generated only; nothing is sent.
+
 ---
 
 ## 6. Ledger

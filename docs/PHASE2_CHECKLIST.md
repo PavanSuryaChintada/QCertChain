@@ -35,12 +35,12 @@
 
 | Done when | Where to click | Status |
 |---|---|---|
-| Abuse report with evidence for registrar/host | **Evidence** (`/evidence/:id`) → **Takedown packet**. Shows the destination and the generated report; labelled "QCertChain never submits." | Ready |
-| Report status tracked (sent/ack/taken down) | **Takedown packet** → filing status `ready → filed → acknowledged`, recorded by a human (`POST /evidence/:id/report/status`). Never a transmission: `sent` stays false and `'sent'` is not a valid status (rule 2.1). | Ready (built) |
+| Abuse report with evidence for registrar/host | **Evidence** (`/evidence/:id`) → **Takedown packet**. Shows the destination and the generated report; labelled "QCertChain never submits." **Evidence** (`/evidence`) → **Download takedown report (PDF)**: every confirmed domain, the ones to file first, where to report, SHA-256s and report text. | Ready |
+| Report status tracked (sent/ack/taken down) | **Takedown packet** → filing status `ready → filed → acknowledged → taken down`, recorded by a human (`POST /evidence/:id/report/status`); the Evidence list shows each bundle's status. "Filed" is the human send. Never a transmission: `sent` stays false and `'sent'` is not a valid status (rule 2.1). | Ready (built) |
 | Evidence files SHA-256 hashed, hashes in report | Evidence bundle → artifacts table shows each SHA-256; the report body carries them. | Ready |
 | Public feed lists active campaigns | Home page (signed out, `/`) → public feed now lists **active campaigns** (brand + domain count), from `GET /certs/public`. Masked: never an organisation or a domain name (§2.2). | Ready (built) |
 
-**Show in demo:** `/evidence/:id` → Takedown packet → Mark filed; the signed-out home page lists active campaigns.
+**Show in demo:** `/evidence` → Download takedown report (PDF); open a bundle → Takedown packet → Mark filed → acknowledged → taken down; the signed-out home page lists active campaigns.
 
 ## R4 — Role-based access & evidence protection (7 pts, MC-3)
 

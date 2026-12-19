@@ -1,12 +1,13 @@
 """Evidence bundles, artifact files, verification (names the failing artifact), and the UNSENT report."""
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from pathlib import Path
 
 import hashlib
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 
 from evidence.bundle import verify_contents
 from evidence.merkle import leaf_hash, merkle_levels
@@ -14,6 +15,7 @@ from services.api.deps import Scope, get_ledger, get_scope
 from services.api.models import EvidenceOut, ReportOut, ReportStatusIn, ReportStatusOut, VerifyOut
 from services.api.repos import audit as repo_audit
 from services.api.repos import evidence as repo_evidence
+from services.api.takedown import render_html, to_pdf
 
 router = APIRouter()
 
@@ -29,6 +31,16 @@ def _bundle_or_404(s: Scope, bundle_id: str):
 def list_bundles(limit: int = Query(20, ge=1, le=50), s: Scope = Depends(get_scope)) -> list[dict]:
     """Your newest bundles, so a bundle id is picked from a list, never hunted for."""
     return repo_evidence.recent(s, limit)
+
+
+@router.get("/evidence/takedown.pdf")  # before /evidence/{bundle_id}, which would otherwise match it
+def takedown_pdf(s: Scope = Depends(get_scope)) -> Response:
+    """Every confirmed domain, its evidence hashes, its abuse report and filing status, as one PDF to work from.
+    Generated only: nothing is sent (CLAUDE.md §2.1)."""
+    org, rows = repo_evidence.takedown_rows(s)
+    pdf = to_pdf(render_html(org, rows, datetime.now(timezone.utc)))
+    return Response(pdf, media_type="application/pdf",
+                    headers={"content-disposition": 'attachment; filename="qcertchain-takedown-report.pdf"'})
 
 
 @router.get("/evidence/{bundle_id}", response_model=EvidenceOut)
@@ -110,7 +122,7 @@ def report(bundle_id: str, s: Scope = Depends(get_scope)):
 
 @router.post("/evidence/{bundle_id}/report/status", response_model=ReportStatusOut)
 def set_report_status(bundle_id: str, body: ReportStatusIn, s: Scope = Depends(get_scope)):
-    """Record the filing step a human took with the packet (ready -> filed -> acknowledged). Writes a workflow
+    """Record the filing step a human took with the packet (ready -> filed -> acknowledged -> taken_down). Writes a workflow
     state only; nothing is transmitted and `sent` stays false (CLAUDE.md §2.1). Read-only demo keys get 405
     (enforced in deps). Another org's bundle has no report here, so it is a 404."""
     st = repo_evidence.set_filing_status(s, bundle_id, body.status)

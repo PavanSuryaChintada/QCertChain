@@ -86,7 +86,8 @@ def warm(base: str, keys: dict[str, str]) -> list[tuple[str, int, float]]:
     for api in (o1, o2):
         for p in ("/status", "/stream/state", "/candidates?limit=200", "/candidates/counts", "/scaling",
                   "/metrics", "/metrics/report", "/ledger/status", "/ledger/events?limit=100",
-                  "/email/analyses?limit=50", "/ops/log?limit=100"):
+                  "/email/analyses?limit=50", "/ops/log?limit=100",
+                  "/evidence/takedown.pdf"):  # also launches the API's one Chromium, so the first click is fast
             api.call(p)
         st, page = api.call("/campaigns?limit=200")
         c = largest(page.get("items", [])) if st == 200 and isinstance(page, dict) else None

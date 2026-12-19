@@ -192,7 +192,7 @@ export interface VerifyResult {
   disputed: boolean;
   simulated_tamper: string | null;
 }
-export type FilingStatus = "ready" | "filed" | "acknowledged";
+export type FilingStatus = "ready" | "filed" | "acknowledged" | "taken_down";
 export interface Report { bundle_id: string; recipient: string | null; format: string; body: string; filing_status: FilingStatus; generated_at: string }
 
 // ---------- email ----------
@@ -219,6 +219,7 @@ export interface LedgerCampaign {
 /** GET /evidence: your newest bundles, so a bundle id is picked from a list, never hunted for. */
 export interface EvidenceSummary {
   bundle_id: string; domain: string | null; campaign_id: string | null; created_at: string; anchored: boolean; partial: boolean;
+  filing_status: FilingStatus | null;
 }
 export interface ByKit { kit_hash: string; campaigns: LedgerCampaign[]; local_telemetry_received: false }
 export interface LedgerEvent {

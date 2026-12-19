@@ -165,6 +165,7 @@ const FILING_STEPS: { key: FilingStatus; label: string }[] = [
   { key: "ready", label: "Ready to file" },
   { key: "filed", label: "Filed" },
   { key: "acknowledged", label: "Acknowledged" },
+  { key: "taken_down", label: "Taken down" },
 ];
 
 /** The filing workflow as a left-to-right flow; the current step is emphasised. A human-recorded state only. */
@@ -217,6 +218,7 @@ function ReportPacket({ bundleId }: { bundleId: string }) {
               <Button size="sm" onClick={() => setShowBody((v) => !v)}>{showBody ? "Hide report" : "Show report"}</Button>
               {d.filing_status === "ready" && <Button size="sm" onClick={() => setStatus.mutate("filed")} disabled={setStatus.isPending}>Mark filed</Button>}
               {d.filing_status === "filed" && <Button size="sm" onClick={() => setStatus.mutate("acknowledged")} disabled={setStatus.isPending}>Mark acknowledged</Button>}
+              {d.filing_status === "acknowledged" && <Button size="sm" onClick={() => setStatus.mutate("taken_down")} disabled={setStatus.isPending}>Mark taken down</Button>}
               {d.filing_status !== "ready" && <Button size="sm" variant="ghost" onClick={() => setStatus.mutate("ready")} disabled={setStatus.isPending}>Reset to ready</Button>}
             </div>
             {setStatus.isError && <p className="ink-2" style={{ marginTop: 8 }}>{errorCopy(toApiError(setStatus.error), "the filing status")}</p>}
@@ -354,9 +356,33 @@ const BUNDLE_COLUMNS: Column<EvidenceSummary>[] = [
           aria-label={b.domain ? `Open the evidence for ${b.domain}` : `Open bundle ${b.bundle_id}`}>{b.domain ?? "Domain no longer stored"}</Link>
   ) },
   { key: "created", header: "Sealed", width: 176, mono: true, render: (b) => fmtDateTime(b.created_at) },
+  { key: "takedown", header: "Takedown", width: 136,
+    render: (b) => FILING_STEPS.find((s) => s.key === b.filing_status)?.label ?? <span className="ink-3">No report</span> },
   { key: "ledger", header: "Ledger", width: 168, render: (b) => (b.anchored ? "Anchored" : "Queued for the ledger") },
   { key: "id", header: "Bundle id", width: 176, render: (b) => <HashDisplay value={b.bundle_id} label="bundle id" /> },
 ];
+
+/** One PDF of every confirmed domain: what to file first, where, its evidence hashes and report text. Fetched with
+ *  the key (a plain link would have none), then saved. Generated only: QCertChain sends nothing. */
+function TakedownPdfButton() {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<ApiError | null>(null);
+  const download = async () => {
+    setBusy(true); setErr(null);
+    try {
+      const url = await api.artifactBlobUrl("/evidence/takedown.pdf");
+      const a = document.createElement("a");
+      a.href = url; a.download = "qcertchain-takedown-report.pdf"; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch (e) { setErr(toApiError(e)); } finally { setBusy(false); }
+  };
+  return (
+    <div style={{ marginTop: 12 }}>
+      <Button variant="primary" onClick={download} disabled={busy}>{busy ? "Preparing the PDF…" : "Download takedown report (PDF)"}</Button>
+      {err && <p className="ink-2" style={{ marginTop: 8 }}>{errorCopy(err, "the takedown report")}</p>}
+    </div>
+  );
+}
 
 export function EvidenceIndexPage() {
   const nav = useNavigate();
@@ -367,11 +393,13 @@ export function EvidenceIndexPage() {
     <div>
       <PageHeader title="Evidence" meta={ONLY_HASHES} />
       <Section id="sec-bundles" title="Your evidence bundles">
-        <p className="prose ink-2">The newest bundles your organisation sealed. Open one to see its artifacts, verify it against the ledger, or read its abuse report.</p>
+        <p className="prose ink-2">The newest bundles your organisation sealed. Open one to see its artifacts, verify it against the ledger, or read its abuse report and record its takedown status.</p>
+        <p className="prose ink-2" style={{ marginTop: 4 }}>The takedown report lists every confirmed domain with the ones to file first, where to report them, their evidence hashes and the report text. QCertChain never sends it.</p>
+        <TakedownPdfButton />
         <div style={{ marginTop: 12 }}>
           <ViewStateView state={list.state} what="your evidence bundles" onRetry={() => list.query.refetch()}
                          empty="No bundles yet. A bundle is sealed when a page check confirms a domain, and for every seeded demo campaign."
-                         skeleton={<SkeletonRows columns={[240, 176, 168, 176]} rows={6} />}>
+                         skeleton={<SkeletonRows columns={[240, 176, 136, 168, 176]} rows={6} />}>
             {(rows) => <Table<EvidenceSummary> label="Your evidence bundles" columns={BUNDLE_COLUMNS} rows={rows}
                                                rowKey={(b) => b.bundle_id}
                                                onOpen={(b) => nav(`/evidence/${encodeURIComponent(b.bundle_id)}`)} />}
