@@ -182,3 +182,9 @@
   tokens: [swiggy]
   legit_domains: [swiggy.com]
   sector: consumer
+
+# --- Education ---
+- name: Aditya University
+  tokens: [adityauniversity, adityauniv]
+  legit_domains: [adityauniversity.in, aditya.ac.in]
+  sector: other
