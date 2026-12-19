@@ -58,7 +58,7 @@ export function HelpButton({ entryKey }: { entryKey?: HelpKey }) {
   return (
     <>
       <Button size="sm" iconLabel={`Help: ${entry.title}`} onClick={() => setOpen(true)} data-testid="help-button">?</Button>
-      <Drawer open={open} title={`About this page: ${entry.title}`} onClose={() => setOpen(false)}>
+      <Drawer open={open} title={`About this page: ${entry.title}`} onClose={() => setOpen(false)} backdrop>
         <HelpBody entry={entry} />
       </Drawer>
     </>

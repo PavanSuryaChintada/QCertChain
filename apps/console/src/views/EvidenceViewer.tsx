@@ -203,6 +203,7 @@ function ReportPacket({ bundleId }: { bundleId: string }) {
   return (
     <Section id="sec-report" tour="report" title="Takedown packet">
       <p className="t-meta">Generated and ready to file. QCertChain never submits — a human files it with the destination below, and the status here records what they did.</p>
+      <p className="t-meta" style={{ marginTop: 4 }}>The hashes and signature in the report are not encryption: the recipient reads it as plain text, and uses them only to verify the evidence is authentic and unaltered.</p>
       {report.isError ? <p className="ink-2" style={{ marginTop: 8 }}>{errorCopy(toApiError(report.error), "the report")}</p>
         : !d ? <div style={{ height: 96, marginTop: 8, background: "var(--sunken)" }} aria-busy="true" />
         : (
@@ -284,6 +285,10 @@ export function EvidenceBody({ b, initial }: { b: Evidence; initial: VerifyResul
         {result ? <Checks r={result} /> : !busy && !err && (
           <p className="ink-2 prose">Verify recomputes every artifact hash and the Merkle root, checks the Ed25519 signature, and compares the root with the hash anchored on the ledger.</p>
         )}
+        <p className="t-meta" style={{ marginTop: 8 }}>
+          The long strings here are SHA-256 fingerprints and an Ed25519 signature — not encryption. The recipient reads
+          the report as plain text; the hashes only let them confirm the evidence is authentic and unchanged.
+        </p>
       </Section>
       <div>
         <Section id="sec-artifacts" title="Bundle contents">

@@ -155,6 +155,8 @@ textarea.input { height: auto; padding: 8px; font-family: var(--font-mono); font
 .drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 48px; padding: 0 16px; border-bottom: 1px solid var(--hairline); flex: none; }
 .drawer-body { overflow-y: auto; padding: 16px; flex: 1; }
 @keyframes drawer-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+/* Dim behind a modal drawer (the ? help) so it reads as an overlay and an outside click closes it. */
+.drawer-scrim { position: fixed; inset: 0; background: rgba(23, 23, 23, 0.32); z-index: 29; }
 
 /* ---- popover / toast ---- */
 .popover { position: absolute; z-index: 40; padding: 12px; min-width: 280px; white-space: normal; animation: menu-in 180ms ease-out; }

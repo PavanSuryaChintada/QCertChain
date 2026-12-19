@@ -18,7 +18,7 @@ export function Breadcrumb() {
   if (parts[0]) crumbs.push({ to: `/${parts[0]}`, label: SECTION[parts[0]] ?? parts[0] });
   if (parts[1]) crumbs.push({ to: pathname, label: truncateHash(decodeURIComponent(parts[1])), mono: true });
   return (
-    <nav aria-label="Breadcrumb" style={{ minWidth: 0 }}>
+    <nav aria-label="Breadcrumb" style={{ minWidth: 0, overflow: "hidden" }}>
       <ol style={{ display: "flex", gap: 8, alignItems: "center", whiteSpace: "nowrap" }}>
         {crumbs.map((c, i) => (
           <li key={c.to} style={{ display: "flex", gap: 8, alignItems: "center" }}>
@@ -53,7 +53,7 @@ export function Header() {
   return (
     <header className="topbar">
       <Breadcrumb />
-      <div style={{ marginLeft: "auto", display: "flex", gap: 24, alignItems: "center" }}>
+      <div style={{ marginLeft: "auto", display: "flex", gap: 24, alignItems: "center", flexShrink: 0, paddingLeft: 24 }}>
         <Stat label="Ingest" title={data ? `Stream ${data.stream.mode}, ${data.stream.connection}` : undefined}>
           {data ? `${fmtNum(data.stream.certs_per_sec, data.stream.certs_per_sec < 10 ? 1 : 0)} certs/s` : "–"}
           {data?.stream.mode === "replay" && (
