@@ -213,11 +213,23 @@ async def close_shared_browser() -> None:
         _browser = _pw = None
 
 
+def _memo(resolve: Resolver) -> Resolver:
+    """One DNS lookup per host per fetch: a page's 100+ subresources share a handful of hosts, and the SSRF guard
+    checks every one of them (measured: 15 s of lookups on one bank homepage). The guard itself is unchanged."""
+    cache: dict[str, asyncio.Future] = {}
+
+    async def r(host: str):
+        if host not in cache:
+            cache[host] = asyncio.ensure_future(resolve(host))
+        return await cache[host]
+    return r
+
+
 async def fetch_playwright(domain: str, *, timeout_s: float, user_agent: str,
                            resolve: Resolver | None = None, start_url: str | None = None) -> FetchedPage | Unreachable:
     from playwright.async_api import Error as PwError
 
-    resolve = resolve or resolve_host
+    resolve = _memo(resolve or resolve_host)
     start = start_url or f"https://{domain}/"
     if why := await _block_reason(start, resolve):
         return Unreachable(why)
