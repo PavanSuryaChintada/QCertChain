@@ -173,8 +173,7 @@ function Items({ items, icons, tag }: { items: Item[]; icons?: string[]; tag?: s
     <dl className={"landing-items" + (tag ? " landing-items-later" : "")}>
       {items.map((i, n) => (
         <div key={i.title} className="landing-item">
-          {icons && <span className="landing-icon-box"><LandingIcon name={icons[n]} /></span>}
-          <dt>{i.title}{tag && <span className="landing-tag">{tag}</span>}</dt>
+          <dt>{icons && <span className="landing-icon-box"><LandingIcon name={icons[n]} /></span>}{i.title}{tag && <span className="landing-tag">{tag}</span>}</dt>
           <dd className="ink-2">{i.text}</dd>
         </div>
       ))}
