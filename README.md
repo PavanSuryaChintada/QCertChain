@@ -44,6 +44,13 @@ A URL classifier. Paste a URL, get *"malicious: 94%."*
 | 4 | **Cluster** | Infrastructure graph → campaigns |
 | 5 | **Interdict** | Maximum coverage under a takedown budget |
 
+## Architecture
+
+![QCertChain architecture: CT logs to certstream, ingest, Redis, triage, candidate store, confirmation, campaign graph, takedown plan, evidence bundle, ledger anchor and abuse report](paper/figures/png/D1_architecture.png)
+
+One page, generated from the code paths and the measured numbers in `reports/metrics.json` (`paper/figs/`). The
+live version, with per-component status, is the console's **Architecture** page.
+
 ---
 
 ## Honest positioning
@@ -100,7 +107,7 @@ reset data, and the repository is public.
 
 The demo key:
 
-- **Read-only.** `GET` only (plus `HEAD`/`OPTIONS`): any other HTTP verb returns `405`. Evidence verification
+- **Read-only.** `GET` only (plus `HEAD`/`OPTIONS`): any other HTTP verb returns `403`. Evidence verification
   works through `GET /evidence/{id}/verify`, which recomputes the proof and writes nothing.
 - **One organisation.** It is scoped to Bank One SOC. Bank Two SOC's data does not exist for it (`404`).
 - **Rate-limited** to 60 requests per minute (`429` with `Retry-After` above that). Normal console use stays under this.
@@ -156,6 +163,26 @@ deploy/                  Railway service configs + certstream image
 Prerequisites: Python 3.11, Node 20, Docker. The database is Supabase (`DATABASE_URL` in `.env`, see
 [`.env.example`](.env.example)). The local Postgres in compose is for the test suite only.
 
+### Environment variables
+
+Every variable, its default and which service reads it is documented in [`.env.example`](.env.example). The ones
+you must set:
+
+| Variable | What it is | Needed by |
+|---|---|---|
+| `DATABASE_URL` | Postgres (Supabase session pooler), SQLAlchemy form | API, workers, scripts |
+| `REDIS_URL` | Redis Streams queue. Default `redis://127.0.0.1:6379` | API, workers |
+| `CERTSTREAM_URL` | Self-hosted certstream. Default `ws://127.0.0.1:8080/` | ingest |
+| `STREAM_MODE` | `live` or `replay` (the UI labels which) | ingest |
+| `COLLECTOR_PRIVATE_KEY` | Ed25519 key that signs evidence bundles (`python -m scripts.genkey`). Secret | API, enrich |
+| `KEY_SEAL_SECRET` | 32 random bytes (hex); seals API keys so the panel can show them again. Secret | API |
+| `SUPERADMIN_EMAIL` / `SUPERADMIN_PASSWORD` | The super admin login (stored as an argon2id hash). Secret | `scripts.superadmin` |
+| `CHAIN_RPC` | Local EVM node for the evidence ledger. Default `http://127.0.0.1:8545` | API, anchor |
+| `VITE_API_URL` | API base URL baked into the console. Default `http://localhost:8000` | console |
+| `TEST_DATABASE_URL` | Test Postgres (`docker compose --profile test up -d postgres-test`) | tests |
+
+Secrets live only in `.env`, which is git-ignored. API keys are stored as SHA-256 hashes and never returned again.
+
 ```bash
 cp .env.example .env                         # fill in DATABASE_URL, COLLECTOR_PRIVATE_KEY (python -m scripts.genkey), ...
 python -m venv .venv && . .venv/bin/activate # Windows: .venv\Scripts\activate
@@ -188,12 +215,28 @@ containers, the demo chain and contracts, the API, the four workers and the prod
 supervised (a process that dies is restarted within 15 s), re-anchors if the chain is new, warms every demo page and
 ends with a `READY` check. `python -m scripts.demo down` stops it. Details: [docs/DEMO.md](docs/DEMO.md).
 
-Or everything in containers: `docker compose up -d` (API on `localhost:8000`). Tests:
-`docker compose --profile test up -d postgres-test && pytest`.
+Or everything in containers: `docker compose up -d` (API on `localhost:8000`).
 
 The system runs with Qiskit uninstalled and with the chain node down.
 
-Unit tests only, no Postgres or network: `pytest -m "not db and not network and not chain and not e2e and not perf"`.
+### Tests
+
+```bash
+docker compose --profile test up -d postgres-test     # test database on :5433
+pytest -m "not network"                               # the whole backend suite (what CI runs)
+pytest -m "not db and not network and not chain and not e2e and not perf"   # unit tests only, no Postgres
+pytest -m "not network" --cov=services --cov=packages --cov-report=term --cov-report=html:reports/coverage
+cd apps/console && npm test                           # console (Vitest)
+python -m scripts.e2e_stack                           # end-to-end: the DEMO.md click-through in a browser
+```
+
+### Performance scripts
+
+```bash
+python -m scripts.bench_triage    # triage latency per name over real captured certificates
+python -m scripts.bench_scan      # one full site scan: triage + browser fetch + screenshot + signals
+python -m scripts.bench_api       # API endpoint latency and query count against seeded data
+```
 
 ---
 

@@ -56,3 +56,7 @@ paper/*.zip
 
 # decoys: bait plaintext, attacker logs and ingest offsets (never commit; never bake into an image)
 data/decoy/
+
+# coverage (pytest --cov)
+.coverage
+reports/coverage/
