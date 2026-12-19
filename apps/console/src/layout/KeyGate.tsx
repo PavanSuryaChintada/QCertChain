@@ -8,9 +8,11 @@ import { HelpButton } from "../help/HelpPanel";
 import { LandingPage } from "../views/Landing";
 import { SuperAdminPage } from "../views/SuperAdmin";
 import { TechnicalPage } from "../views/Technical";
+import { ScalabilityPage } from "../views/Scalability";
 
 /** Pages anyone may read without a key: they explain the system and hold no organisation data. */
-export const PUBLIC_PATHS = ["/technical"];
+export const PUBLIC_PATHS = ["/technical", "/scalability"];
+const PUBLIC_PAGE: Record<string, ReactNode> = { "/technical": <TechnicalPage />, "/scalability": <ScalabilityPage /> };
 
 function PublicShell({ children }: { children: ReactNode }) {
   return (
@@ -37,7 +39,7 @@ export function KeyGate({ children }: { children: ReactNode }) {
   useEffect(() => { if (key && !isSuperadminKey(key)) void prefetchDemoPath(qc); }, [key, qc]);
   if (key) return isSuperadminKey(key) ? <SuperAdminPage /> : <>{children}</>;
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname; // "/technical/" is "/technical"
-  if (PUBLIC_PATHS.includes(path)) return <PublicShell><TechnicalPage /></PublicShell>;
+  if (PUBLIC_PATHS.includes(path)) return <PublicShell>{PUBLIC_PAGE[path]}</PublicShell>;
   // signed out: the public home page (owner decision 2026-10-09); the super admin signs in from it. A console link
   // (e.g. "See it live" on the Technical page) says why the home page opened instead.
   return <LandingPage tourNote={path === "/tour"} signinNote={path !== "/" && path !== "/tour"} />;

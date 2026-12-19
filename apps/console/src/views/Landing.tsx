@@ -432,6 +432,7 @@ export function LandingPage({ tourNote = false, signinNote = false }: { tourNote
         <nav aria-label="Explainers" className="landing-nav">
           <Link to="/tour" className="link">How it works</Link>
           <Link to="/technical" className="link">Technical approach</Link>
+          <Link to="/scalability" className="link">Scalability</Link>
         </nav>
         <div style={{ marginLeft: "auto", display: "flex", gap: 8, alignItems: "center" }}>
           <LanguageSwitcher />
