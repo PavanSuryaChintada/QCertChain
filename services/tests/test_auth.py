@@ -57,13 +57,17 @@ def test_demo_key_is_read_only_for_its_org(api, seeded):
 
 
 @pytest.mark.db
-def test_demo_key_gets_405_on_every_write_verb_of_every_route(api):
-    """S4: the published demo key can read and nothing else — every non-GET verb on every route is 405."""
+def test_demo_key_gets_403_on_every_write_verb_of_every_route(api):
+    """S4: the published demo key can read and nothing else — every write verb a route accepts is 403."""
     from fastapi.routing import APIRoute
 
     from services.api.main import app
     demo = api.as_("demo1")
     checked = 0
+    allowed: dict[str, set[str]] = {}  # one path can carry several routes (GET + POST on /evidence/{id}/verify)
+    for rt in app.routes:
+        if isinstance(rt, APIRoute):
+            allowed.setdefault(rt.path, set()).update(rt.methods)
     for route in app.routes:
         # the keyless routes do not read the key at all (test_superadmin.py, test_canary.py cover them)
         if not isinstance(route, APIRoute) or route.path in ("/health", "/auth/superadmin/login", "/orgs/public",
@@ -72,7 +76,9 @@ def test_demo_key_gets_405_on_every_write_verb_of_every_route(api):
         path = route.path.replace("{", "").replace("}", "")
         for verb in ("POST", "PUT", "PATCH", "DELETE"):
             r = api.request(verb, path, headers=demo, json={})
-            assert r.status_code == 405, (verb, route.path, r.status_code)
+            # a verb the route accepts: the role check answers 403; a verb it does not have: HTTP 405 before it
+            want = 403 if verb in allowed[route.path] else 405
+            assert r.status_code == want, (verb, route.path, r.status_code)
             checked += 1
     assert checked >= 80
 
@@ -81,9 +87,9 @@ def test_demo_key_gets_405_on_every_write_verb_of_every_route(api):
 def test_admin_key_reads_no_org_data_and_org_keys_have_no_admin(api, seeded):
     admin = api.as_("admin")
     for path in (f"/campaigns/{seeded}", "/campaigns", "/candidates", "/email/analyses", "/metrics", "/ops/log"):
-        assert api.get(path, headers=admin).status_code == 404, path
-    assert api.post("/admin/seed", json={"label": "x", "domains": 4}).status_code == 404  # org1 key
-    assert api.post("/admin/stream/mode", json={"mode": "replay"}).status_code == 404
+        assert api.get(path, headers=admin).status_code == 403, path
+    assert api.post("/admin/seed", json={"label": "x", "domains": 4}).status_code == 403  # org1 key
+    assert api.post("/admin/stream/mode", json={"mode": "replay"}).status_code == 403
     assert api.post("/admin/stream/mode", json={"mode": "replay", "speed": 2.0}, headers=admin).status_code == 200
 
 

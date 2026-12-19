@@ -287,7 +287,7 @@ async def test_queue_depth_is_consumer_lag_not_stream_length():
 def test_signal_kill_switch_is_admin_only_and_can_only_lower(api):
     """S3c: disable S1/S2 at runtime without a redeploy. Admin key only; never raises a strength past the gate."""
     admin = api.as_("admin")
-    assert api.post("/admin/signals", json={"exfil": "off"}).status_code == 404       # an org key: no such route
+    assert api.post("/admin/signals", json={"exfil": "off"}).status_code == 403       # an org key: wrong role
     r = api.post("/admin/signals", json={"exfil": "off", "js_post": "off"}, headers=admin)
     assert r.status_code == 200 and r.json()["effective"] == {"exfil": "off", "js_post": "off"}
     assert api.post("/admin/signals", json={"exfil": "loud"}, headers=admin).status_code == 422

@@ -83,13 +83,13 @@ def test_a_session_runs_the_panel_and_reads_no_organisation_data(api, superadmin
     assert r.status_code == 200
     cats = {o["slug"]: o["category"] for o in r.json()}
     assert cats["org1"] == "banking" and cats["org2"] == "banking"
-    assert api.get("/campaigns", headers=h).status_code == 404
-    assert api.get("/admin/signals", headers=h).status_code == 404
+    assert api.get("/campaigns", headers=h).status_code == 403
+    assert api.get("/admin/signals", headers=h).status_code == 403
 
 
 def test_other_keys_cannot_reach_the_panel(api):
     for who in ("org1", "org2", "demo1", "admin"):
-        assert api.get("/superadmin/orgs", headers=api.as_(who)).status_code == 404, who
+        assert api.get("/superadmin/orgs", headers=api.as_(who)).status_code == 403, who
 
 
 def test_create_an_organisation_by_category(api, superadmin, seeded):
@@ -145,7 +145,7 @@ def test_logout_revokes_the_session_and_a_session_expires(api, superadmin, db):
     db.execute(sa.text("update api_keys set expires_at = now() - interval '1 minute' where kind = 'superadmin'"))
     auth.clear_cache()
     assert api.get("/superadmin/orgs", headers=h2).status_code == 401
-    assert api.post("/auth/logout", headers=api.as_("org1")).status_code == 404  # only sessions can log out
+    assert api.post("/auth/logout", headers=api.as_("org1")).status_code == 403  # only sessions can log out
     assert api.get("/campaigns", headers=api.as_("org1")).status_code == 200
 
 

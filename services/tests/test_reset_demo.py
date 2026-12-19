@@ -46,7 +46,7 @@ def test_reset_keeps_live_ct_data_and_its_verdicts(api, db):
 
 def test_only_the_admin_key_can_reset(api):
     for who in ("org1", "org2", "demo1"):
-        assert api.post("/admin/reset", headers=api.as_(who)).status_code in (404, 405)
+        assert api.post("/admin/reset", headers=api.as_(who)).status_code == 403
 
 
 def test_reset_reseeds_every_organisation_the_super_admin_created(api, db):

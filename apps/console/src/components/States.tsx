@@ -9,7 +9,7 @@ export function errorCopy(e: ApiError, what: string): string {
   switch (e.status) {
     case 0: return `Could not reach the API at ${apiUrl()} while loading ${what}. Check that the API is running and reachable, then retry.`;
     case 401: return "Your API key was rejected. Sign in again with a valid key.";
-    case 403: case 405: return "The demo key is read-only. Sign in with an organisation key to do this.";
+    case 403: case 405: return "Your role cannot do this. The demo key is read-only; sign in with an organisation key.";
     case 404: return `${what[0].toUpperCase()}${what.slice(1)} was not found for your organisation. Check the link, or open it from its list.`;
     case 429: return `Rate limit reached, retrying in ${e.retryAfter ?? 30}s.`;
     case 503: return `The service behind ${what} is unavailable right now${e.problem.detail ? ` (${e.problem.detail})` : ""}. It retries automatically; see System health for details.`;

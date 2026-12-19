@@ -61,9 +61,8 @@ def get_principal(request: Request, c: sa.Connection = Depends(get_conn)) -> aut
         raise HTTPException(401, "Missing or invalid API key (send it in the X-API-Key header).",
                             headers={"WWW-Authenticate": auth.HEADER})
     if p.kind == "demo" and request.method not in READ_METHODS:
-        # The demo key is published for evaluators: it can read, and nothing else. 405 for every other verb.
-        raise HTTPException(405, "This is a read-only demo key: only GET requests are allowed.",
-                            headers={"Allow": "GET, HEAD"})
+        # The demo key is published for evaluators: it can read, and nothing else. A wrong role is 403 (R4 §1).
+        raise HTTPException(403, "Forbidden: this is a read-only demo key; only GET requests are allowed.")
     return p
 
 
@@ -78,21 +77,21 @@ class Scope:
 
 def get_scope(p: auth.Principal = Depends(get_principal), c: sa.Connection = Depends(get_conn)) -> Iterator[Scope]:
     if p.kind == "admin" or p.org_id is None:
-        # The admin key holds no org: org data does not exist for it. 404, like any other unknown resource.
-        raise HTTPException(404, "Not found")
+        # The admin key holds no org: it is the wrong role for org data. 403 (R4 §1).
+        raise HTTPException(403, "Forbidden: a platform key reads no organisation data.")
     bind_org(c, p.org_id)  # reverts with the request's transaction (get_conn); nothing to undo here
     yield Scope(c, p.org_id, p.org_slug or "", p.kind)
 
 
 def require_admin(p: auth.Principal = Depends(get_principal)) -> auth.Principal:
     if p.kind != "admin":
-        raise HTTPException(404, "Not found")  # admin routes do not exist for org keys
+        raise HTTPException(403, "Forbidden: admin only.")  # wrong role (R4 §1)
     return p
 
 
 def require_superadmin(p: auth.Principal = Depends(get_principal)) -> auth.Principal:
     if p.kind != "superadmin":
-        raise HTTPException(404, "Not found")  # the panel does not exist for any other key
+        raise HTTPException(403, "Forbidden: super admin only.")  # wrong role (R4 §1)
     return p
 
 
