@@ -257,6 +257,12 @@ export interface MetricsReport {
   response_time: Section<Record<string, StageTiming | unknown>>;
   lead_time: Section<LeadTime>;
   confirmation: Section<Record<string, unknown>>;
+  rubric_balanced?: Section<{
+    triage_rules: { precision: number | null; recall: number; true_positives: number; false_positives: number; n_phishing: number; n_benign: number; dataset: string };
+    triage_model: { precision: number | null; recall: number; threshold: number; method: string };
+    confirmation_gate: { precision: number | null; recall: number | null; n_phishing: number | null; dataset: string };
+    measured_at: string;
+  }>;
   interdiction: Section<Record<string, unknown>>;
   evidence_ledger: Section<Record<string, unknown>>;
   generated_at: string;

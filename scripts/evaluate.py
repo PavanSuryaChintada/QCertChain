@@ -1,7 +1,8 @@
 """Measure everything the technical report states (spec §4.2) -> reports/metrics.json.
 
 Every metric records value, n, dataset, method and measured_at — or {"unavailable": reason}. Nothing is
-estimated. Balanced-set precision is never computed (MODELS.md §0). Run after the live pipeline has run.
+estimated. Balanced-set precision is computed once, for the HWA26 rubric (rubric_balanced), and only reported
+beside the 1-in-1000 number (MODELS.md §0). Run after the live pipeline has run.
 
     PYTHONPATH=. python -m scripts.evaluate [--since ISO] [--only section,section]
 """
@@ -95,6 +96,46 @@ def triage_model():
             "campaign_disjoint": {k: m["splits"]["campaign_disjoint"][k] for k in ("auc", "at_threshold")},
             "coefficients": m["coefficients"], "top_coefficient_share": m["top_coefficient_share"],
             "measured_at": m["trained_at"]}
+
+
+@section
+def rubric_balanced():
+    """The HWA26 R2.1 number, asked for as precision/recall on PhishTank/OpenPhish vs Tranco. Computed on an EQUAL-SIZE
+    test set because that is what the rubric asks — and reported only BESIDE the 1-in-1000 figure, never instead of it
+    (MODELS.md §0: on the live stream 1 certificate in ~1,000 is phishing, so balanced precision overstates it)."""
+    import random as _random
+
+    from services.ingest.triage import triage, warm
+    from services.ml.split import temporal_split
+    warm()
+    d = ROOT / "data/ml"
+    with open(d / "positives.csv", encoding="utf-8") as f:
+        pos = [{"etld1": r["etld1"], "seen": datetime.fromisoformat(r["seen"])} for r in csv.DictReader(f)]
+    seen = sorted(r["seen"] for r in pos)
+    _, test = temporal_split(pos, seen[int(len(seen) * 0.67)])
+    neg_all = (d / "negatives.txt").read_text(encoding="utf-8").split()[-60000:]  # the held-out Tranco slice
+    neg = _random.Random(26001).sample(neg_all, min(len(test), len(neg_all)))
+    tp = sum(triage(r["etld1"]).is_candidate for r in test)
+    fp = sum(triage(x).is_candidate for x in neg)
+    m = json.loads((ROOT / "services/ml/artifacts/triage_metrics.json").read_text(encoding="utf-8"))
+    at = m["splits"]["temporal"]["at_threshold"]
+    conf = json.loads(OUT.read_text(encoding="utf-8")).get("confirmation", {}) if OUT.exists() else {}  # measured
+    return {
+        "note": "Equal phishing/benign counts, as the rubric asks. On the live stream the base rate is ~1 in 1,000: "
+                "see precision_at_1_in_1000_base_rate in triage_rules / triage_model for the operating number.",
+        "triage_rules": {"precision": round(tp / (tp + fp), 4) if tp + fp else None, "recall": round(tp / len(test), 4),
+                         "true_positives": tp, "false_positives": fp, "n_phishing": len(test), "n_benign": len(neg),
+                         "dataset": "PhishTank verified + OpenPhish (temporal test third) vs an equal random sample of "
+                                    "held-out Tranco domains (seed 26001)"},
+        "triage_model": {"precision": round(at["recall"] / (at["recall"] + at["fpr"]), 4) if at["recall"] + at["fpr"] else None,
+                         "recall": at["recall"], "threshold": at["threshold"],
+                         "method": "recall / (recall + FPR) on the temporal split: the precision an equal-size set gives"},
+        "confirmation_gate": {"precision": (conf.get("precision") or {}).get("value"),
+                              "recall": (conf.get("recall") or {}).get("value"),
+                              "n_phishing": (conf.get("recall") or {}).get("n_phishing"),
+                              "dataset": "labelled live pages through the evidence gate (confirmation section)"},
+        "measured_at": NOW(),
+    }
 
 
 # ---- ingest ------------------------------------------------------------------------------------------------
@@ -579,7 +620,7 @@ def evidence_ledger():
             "measured_at": NOW()}
 
 
-SECTIONS = {"evidence_ledger": evidence_ledger, "triage_threshold_options": triage_threshold_options, "triage_rules": triage_rules, "triage_model": triage_model, "ingest": ingest,
+SECTIONS = {"evidence_ledger": evidence_ledger, "triage_threshold_options": triage_threshold_options, "triage_rules": triage_rules, "triage_model": triage_model, "rubric_balanced": rubric_balanced, "ingest": ingest,
             "confirmation": confirmation, "live_confirmation": live_confirmation,
             "ct_operator_errors": ct_operator_errors, "email": email,
             "response_time": response_time,

@@ -161,6 +161,35 @@ function ResponseTimePanel({ r }: { r: MetricsReport }) {
   );
 }
 
+/** R2.1 of the hackathon rubric: precision and recall on an EQUAL-SIZE PhishTank/OpenPhish vs Tranco set. Shown
+ *  beside the 1:1000 figure, never instead of it, with the targets it does and does not meet stated plainly. */
+function BalancedPanel({ r }: { r: MetricsReport }) {
+  const b = r.rubric_balanced;
+  if (!b) return null;
+  if (isUnavailable(b)) return <Section id="sec-balanced" title="Classifier on PhishTank/OpenPhish vs Tranco"><NotMeasured reason={b.unavailable} /></Section>;
+  const pct = (v: number | null | undefined) => (v === null || v === undefined ? "–" : `${fmtNum(v * 100, 1)}%`);
+  const rows: [string, number | null | undefined, number | null | undefined, string][] = [
+    ["Triage rules (deployed)", b.triage_rules.precision, b.triage_rules.recall,
+     `${fmtInt(b.triage_rules.true_positives)} TP, ${fmtInt(b.triage_rules.false_positives)} FP of ${fmtInt(b.triage_rules.n_phishing)} + ${fmtInt(b.triage_rules.n_benign)}`],
+    ["Triage model (logistic regression)", b.triage_model.precision, b.triage_model.recall, `threshold ${fmtNum(b.triage_model.threshold, 2)}, temporal split`],
+    ["Evidence gate (confirmation)", b.confirmation_gate.precision, b.confirmation_gate.recall, `n=${fmtInt(b.confirmation_gate.n_phishing ?? 0)} labelled phishing pages`],
+  ];
+  return (
+    <Section id="sec-balanced" title="Classifier on PhishTank/OpenPhish vs Tranco (equal-size set)">
+      <table className="kv" data-testid="balanced-table"><thead><tr><th scope="col">Stage</th><th scope="col">Precision</th><th scope="col">Recall</th><th scope="col">Basis</th></tr></thead>
+        <tbody>{rows.map(([n, p, rc, basis]) => (
+          <tr key={n}><th scope="row">{n}</th><td className="mono">{pct(p)}</td><td className="mono">{pct(rc)}</td><td className="t-meta">{basis}</td></tr>
+        ))}</tbody>
+      </table>
+      <div className="prose" style={{ marginTop: 12 }}>
+        <p>Target: precision at least 90%, recall at least 80%. Precision meets it at every stage; recall does not.</p>
+        <p className="ink-2" style={{ marginTop: 8 }}>Why: triage scores names against our 40 brands, and the public feeds are mostly other brands, so global recall measures the feed's mix. The evidence gate stays precise by refusing to confirm without two independent proofs. On the live stream only about 1 in 1,000 certificates is phishing, so the operating precision is the 1:1000 figure above, not this one.</p>
+        <p className="t-meta" style={{ marginTop: 8 }}>Dataset: {b.triage_rules.dataset}. Measured {fmtDateTime(b.measured_at)}.</p>
+      </div>
+    </Section>
+  );
+}
+
 function OtherSection({ title, v }: { title: string; v: unknown }) {
   if (isUnavailable(v)) return <Section id={`sec-${title}`} title={title}><NotMeasured reason={v.unavailable} /></Section>;
   const entries = Object.entries((v ?? {}) as Record<string, unknown>).filter(([, x]) => typeof x === "number" || typeof x === "string" || typeof x === "boolean");
@@ -181,6 +210,7 @@ export function MetricsBody({ r }: { r: MetricsReport }) {
     <>
       {lead.measured && <LeadTimePanel lt={r.lead_time} />}
       <PrecisionPanel r={r} />
+      <BalancedPanel r={r} />
       {!lead.measured && <LeadTimePanel lt={r.lead_time} />}
       <ThresholdPanel r={r} />
       <ResponseTimePanel r={r} />

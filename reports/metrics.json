@@ -355,7 +355,7 @@
   "measured_at": "2026-10-08T17:56:08Z",
   "status": "not measured: 0 CT-first matches on the exact hostname (fewer than 10); 589 OpenPhish entries, 589 excluded (E1 259, E2 0, E3 322, E4 8), 0 listed before CT showed them, 0 with no CT sighting"
  },
- "generated_at": "2026-10-08T18:18:54.331931+00:00",
+ "generated_at": "2026-12-19T20:16:58.785587+00:00",
  "triage_threshold_options": {
   "options": [
    {
@@ -1515,5 +1515,30 @@
   },
   "dataset": "certstream-server-go container log, all runs of the capture",
   "measured_at": "2026-10-08T18:18:54.330932+00:00"
+ },
+ "rubric_balanced": {
+  "note": "Equal phishing/benign counts, as the rubric asks. On the live stream the base rate is ~1 in 1,000: see precision_at_1_in_1000_base_rate in triage_rules / triage_model for the operating number.",
+  "triage_rules": {
+   "precision": 1.0,
+   "recall": 0.0007,
+   "true_positives": 2,
+   "false_positives": 0,
+   "n_phishing": 2767,
+   "n_benign": 2767,
+   "dataset": "PhishTank verified + OpenPhish (temporal test third) vs an equal random sample of held-out Tranco domains (seed 26001)"
+  },
+  "triage_model": {
+   "precision": 0.9882,
+   "recall": 0.2103,
+   "threshold": 0.45,
+   "method": "recall / (recall + FPR) on the temporal split: the precision an equal-size set gives"
+  },
+  "confirmation_gate": {
+   "precision": 1.0,
+   "recall": 0.3704,
+   "n_phishing": 27,
+   "dataset": "labelled live pages through the evidence gate (confirmation section)"
+  },
+  "measured_at": "2026-12-19T20:16:58.781588+00:00"
  }
 }
