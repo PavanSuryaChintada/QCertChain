@@ -147,9 +147,14 @@ async def worker(r, sem: asyncio.Semaphore, default_org: int) -> None:
                     await handle_one(domain_id, conn=conn, redis=r, evidence_dir=SETTINGS.evidence_dir,
                                      signing_key_hex=SETTINGS.collector_private_key, force=force, org_id=org)
             except Exception as exc:  # one bad domain never stops the worker; the error is logged
-                with engine().begin() as conn:
-                    bind_org(conn, org)
-                    repo.log(conn, "enrich", f"domain {domain_id}: {type(exc).__name__}: {exc}"[:500], severity=3)
+                if isinstance(exc, (sa.exc.TimeoutError, sa.exc.OperationalError)):  # the database, not the domain
+                    await r.zadd(RETRY_ZSET, {item: time.time() + RETRY_DELAY_S})
+                try:
+                    with engine().begin() as conn:
+                        bind_org(conn, org)
+                        repo.log(conn, "enrich", f"domain {domain_id}: {type(exc).__name__}: {exc}"[:500], severity=3)
+                except Exception:  # noqa: BLE001 - the log needs the same database; losing a line beats losing the worker
+                    print(f"enrich: domain {domain_id}: {type(exc).__name__}: {exc}"[:500], flush=True)
 
 
 async def main() -> None:
