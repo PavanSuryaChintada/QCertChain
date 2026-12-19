@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import ssl
+import time
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -21,6 +22,24 @@ from services.ingest.brands import etld1
 
 RESOLVERS = ["1.1.1.1", "8.8.8.8"]
 DNS_TIMEOUT_S = 5.0
+
+# A phishing campaign reuses the same few IPs and registrable domains across hundreds of lookalikes, so the ASN of an
+# IP and the RDAP of a registrable domain are the "hot set": cache them and hundreds of lookups become a handful.
+# Neither changes meaningfully within a run. (Per-name DNS/TLS are not cached — they vary and freshness matters.)
+_INFRA_CACHE: dict[str, tuple[float, dict]] = {}
+INFRA_CACHE_TTL_S = 3600.0
+
+
+async def _cached(key: str, factory):
+    """Return a cached infrastructure lookup, or run `factory()` and cache its result. Only successful results are
+    cached; a raising factory propagates to the caller's error guard, so failures are never remembered."""
+    hit = _INFRA_CACHE.get(key)
+    now = time.monotonic()
+    if hit and hit[0] > now:
+        return hit[1]
+    val = await factory()
+    _INFRA_CACHE[key] = (now + INFRA_CACHE_TTL_S, val)
+    return val
 
 
 @dataclass
@@ -144,8 +163,10 @@ async def enrich(domain: str, page: FetchedPage | None) -> Enrichment:
             e.errors[name] = f"{type(exc).__name__}: {exc}"[:300]
             return None
 
-    dns_r, rdap_r, tls_r = await asyncio.gather(guard("dns", dns_records(domain)), guard("rdap", rdap(domain)),
-                                                guard("tls", tls_chain(domain)))
+    dns_r, rdap_r, tls_r = await asyncio.gather(
+        guard("dns", dns_records(domain)),
+        guard("rdap", _cached(f"rdap:{etld1(domain)}", lambda: rdap(domain))),
+        guard("tls", tls_chain(domain)))
     if dns_r:
         e.ip_addresses = list(dns_r.get("A", [])) + list(dns_r.get("AAAA", []))
         e.nameservers = list(dns_r.get("NS", []))
@@ -158,7 +179,7 @@ async def enrich(domain: str, page: FetchedPage | None) -> Enrichment:
         e.cert_issuer, e.cert_pem = tls_r.get("issuer"), tls_r.get("pem")
     v4 = [ip for ip in e.ip_addresses if ":" not in ip]
     if v4:
-        asn_r = await guard("asn", asn_for_ip(v4[0]))
+        asn_r = await guard("asn", _cached(f"asn:{v4[0]}", lambda: asn_for_ip(v4[0])))
         if asn_r:
             e.asn, e.asn_name, e.country = asn_r.get("asn"), asn_r.get("asn_name"), asn_r.get("country")
             e.raw["asn"] = asn_r

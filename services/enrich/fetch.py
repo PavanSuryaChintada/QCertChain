@@ -180,10 +180,42 @@ async def _fetch_httpx(domain, timeout_s, user_agent, transport, resolve) -> Fet
         return FetchedPage(start, url, r.status_code, html, dict(r.headers), chain, None, favicon, scripts, "httpx")
 
 
+_pw = None
+_browser = None
+_browser_lock = asyncio.Lock()
+
+
+async def _shared_browser():
+    """One Chromium for the whole process; each fetch gets a fresh, isolated context. Launching Chromium is the
+    expensive part of confirmation, so doing it once instead of per candidate is the main throughput win (a worker
+    confirming many candidates no longer pays a browser launch each time). Relaunches if the browser has died."""
+    global _pw, _browser
+    async with _browser_lock:
+        if _browser is not None and _browser.is_connected():
+            return _browser
+        from playwright.async_api import async_playwright
+        if _pw is None:
+            _pw = await async_playwright().start()
+        _browser = await _pw.chromium.launch(headless=True)
+        return _browser
+
+
+async def close_shared_browser() -> None:
+    """Release the pooled browser (process shutdown / tests). Safe when nothing is open."""
+    global _pw, _browser
+    async with _browser_lock:
+        for obj, m in ((_browser, "close"), (_pw, "stop")):
+            if obj is not None:
+                try:
+                    await getattr(obj, m)()
+                except Exception:  # noqa: BLE001
+                    pass
+        _browser = _pw = None
+
+
 async def fetch_playwright(domain: str, *, timeout_s: float, user_agent: str,
                            resolve: Resolver | None = None, start_url: str | None = None) -> FetchedPage | Unreachable:
     from playwright.async_api import Error as PwError
-    from playwright.async_api import async_playwright
 
     resolve = resolve or resolve_host
     start = start_url or f"https://{domain}/"
@@ -208,46 +240,48 @@ async def fetch_playwright(domain: str, *, timeout_s: float, user_agent: str,
             blocked.append(route.request.url)
             await route.abort("blockedbyclient")
 
-    async with async_playwright() as pw:
-        browser = await pw.chromium.launch(headless=True)
+    browser = await _shared_browser()
+    ctx = await browser.new_context(user_agent=user_agent, ignore_https_errors=True,
+                                    java_script_enabled=True, accept_downloads=False)
+    try:  # close the CONTEXT, not the browser: the browser is pooled and reused across fetches
+        page = await ctx.new_page()
+        await page.route("**/*", guard)
+        page.on("request", on_request)
+        page.on("response", on_response)
         try:
-            ctx = await browser.new_context(user_agent=user_agent, ignore_https_errors=True,
-                                            java_script_enabled=True, accept_downloads=False)
-            page = await ctx.new_page()
-            await page.route("**/*", guard)
-            page.on("request", on_request)
-            page.on("response", on_response)
+            resp = await page.goto(start, wait_until="domcontentloaded", timeout=int(timeout_s * 1000))
+        except PwError as e:
+            if blocked:  # the navigation itself (or a redirect hop) hit the guard
+                return Unreachable(f"blocked: {urlsplit(blocked[0]).hostname} is a non-public address")
+            return Unreachable(f"playwright: {str(e).splitlines()[0]}")
+        if resp is None:
+            return Unreachable("playwright: no response")
+        chain, req = [], resp.request.redirected_from
+        while req is not None:
+            chain.insert(0, req.url)
+            req = req.redirected_from
+        if len(chain) > MAX_REDIRECTS:
+            return Unreachable(f"more than {MAX_REDIRECTS} redirects")
+        await page.wait_for_timeout(1500)  # let client-side kits render; never interact
+        html = (await page.content())[:MAX_HTML_BYTES]
+        shot = await page.screenshot(full_page=True, timeout=int(timeout_s * 1000))
+        final = page.url
+        headers = await resp.all_headers()
+        status = resp.status
+        bundles, total = [], 0
+        for r in bundle_resps:
             try:
-                resp = await page.goto(start, wait_until="domcontentloaded", timeout=int(timeout_s * 1000))
-            except PwError as e:
-                if blocked:  # the navigation itself (or a redirect hop) hit the guard
-                    return Unreachable(f"blocked: {urlsplit(blocked[0]).hostname} is a non-public address")
-                return Unreachable(f"playwright: {str(e).splitlines()[0]}")
-            if resp is None:
-                return Unreachable("playwright: no response")
-            chain, req = [], resp.request.redirected_from
-            while req is not None:
-                chain.insert(0, req.url)
-                req = req.redirected_from
-            if len(chain) > MAX_REDIRECTS:
-                return Unreachable(f"more than {MAX_REDIRECTS} redirects")
-            await page.wait_for_timeout(1500)  # let client-side kits render; never interact
-            html = (await page.content())[:MAX_HTML_BYTES]
-            shot = await page.screenshot(full_page=True, timeout=int(timeout_s * 1000))
-            final = page.url
-            headers = await resp.all_headers()
-            status = resp.status
-            bundles, total = [], 0
-            for r in bundle_resps:
-                try:
-                    body = await r.body()
-                except PwError:
-                    continue
-                if len(body) <= MAX_BUNDLE_BYTES and total + len(body) <= MAX_BUNDLE_TOTAL:
-                    bundles.append((r.url, body))
-                    total += len(body)
-        finally:
-            await browser.close()
+                body = await r.body()
+            except PwError:
+                continue
+            if len(body) <= MAX_BUNDLE_BYTES and total + len(body) <= MAX_BUNDLE_TOTAL:
+                bundles.append((r.url, body))
+                total += len(body)
+    finally:
+        try:  # best-effort: a flaky context close must not fail a fetch whose result is already captured
+            await ctx.close()
+        except Exception:  # noqa: BLE001
+            pass
     async with httpx.AsyncClient(timeout=timeout_s, headers={"User-Agent": user_agent}, verify=False) as client:
         favicon = await _get_small(client, _icon_url(html, final), 100_000, resolve)
         scripts = [b for src in _SCRIPT_SRC.findall(html)[:MAX_EXTERNAL_SCRIPTS]
