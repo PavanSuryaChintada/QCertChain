@@ -243,6 +243,51 @@ function WhereNotToUseAI() {
   );
 }
 
+/** How the system scales, in the language of the usual scaling rules (a small slice of input drives most of the
+ *  cost; read-heavy; keep headroom), mapped to what QCertChain actually does. Figures are design targets and
+ *  measured values — no invented ratios. */
+function HowWeScale() {
+  return (
+    <section className="landing-block" aria-labelledby="scale">
+      <h2 id="scale" className="landing-h2">Built to scale: the work goes where it matters</h2>
+      <p className="prose ink-2 landing-intro">
+        Scaling here isn't a bigger server. It's the oldest rule in the book — a small slice of the input drives almost
+        all the cost — so we spend heavy compute only on the few that matter, cache the hot set, and keep headroom for
+        a spike.
+      </p>
+      <ol className="landing-steps">
+        <li>
+          <p className="landing-step-title">Spend compute on the vital few</p>
+          <p className="ink-2">~200,000 certificates a minute, but only ~0.1% are phishing. A name score that runs in
+            well under a millisecond reads the whole firehose; only the suspicious sliver reaches the expensive
+            page-rendering gate. The cost follows the signal, not the volume.</p>
+        </li>
+        <li>
+          <p className="landing-step-title">Cache the hot shared infrastructure</p>
+          <p className="ink-2">A phishing campaign reuses the same hosting, nameservers and kit across hundreds of
+            domains — a tiny set drives most of the lookups. We cache those, so repeated infrastructure is near-free.</p>
+        </li>
+        <li>
+          <p className="landing-step-title">Read-heavy, so reads stay cheap</p>
+          <p className="ink-2">Analysts and the public feed read far more than the pipeline writes. The public feed is
+            cached and the whole console status arrives in one batched request every five seconds — reads scale by
+            caching, not by hammering the database.</p>
+        </li>
+        <li>
+          <p className="landing-step-title">Headroom, and a load valve</p>
+          <p className="ink-2">A Redis queue decouples every stage, so a surge buffers instead of crashing. The one
+            heavy stage — rendering a page in a browser — pools its browser (launched once, not per page) and runs as
+            many stateless workers as needed; and the triage threshold is a dial to shed load before anything strains.</p>
+        </li>
+      </ol>
+      <Contrast c={{
+        usual: "Scale by renting a bigger box and hoping the traffic fits — then fall over at the first spike.",
+        ours: "A cheap filter up front, the hot set cached, a queue for headroom, and real compute spent only on the few suspicious pages.",
+      }} />
+    </section>
+  );
+}
+
 /** Every organisation with its read-only key: one click to look, never to change. New ones appear as soon as the
  *  super admin creates them (GET /orgs/public). */
 function TryTheConsole() {
@@ -417,6 +462,7 @@ export function LandingPage({ tourNote = false, signinNote = false }: { tourNote
         <div className="landing">
           <div className="landing-main">
             <WhereNotToUseAI />
+            <HowWeScale />
             <Block id="offer" title="What your security team gets" contrast={CONTRASTS.offer}>
               <Items items={OFFER} icons={OFFER_ICONS} />
             </Block>
