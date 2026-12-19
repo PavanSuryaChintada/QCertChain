@@ -287,6 +287,14 @@ function HowWeScale() {
             heavy stage — rendering a page in a browser — pools its browser (launched once, not per page) and runs as
             many stateless workers as needed; and the triage threshold is a dial to shed load before anything strains.</p>
         </li>
+        <li>
+          <p className="landing-step-title">To go bigger, you add — not rebuild</p>
+          <p className="ink-2">Every stage is stateless and decoupled by the queue, so you grow whichever one is hot:
+            more ingest processes (~1,840 certs/sec each) for a larger firehose, more triage cores (pure maths, linear),
+            more confirmation workers behind the queue for more candidates, and read replicas for the read-heavy
+            console. So a 2× or 10× target is adding workers, not a re-architecture — and the triage threshold tunes the
+            ratio to whatever capacity you run.</p>
+        </li>
       </ol>
       <Contrast c={{
         usual: "Scale by renting a bigger box and hoping the traffic fits — then fall over at the first spike.",

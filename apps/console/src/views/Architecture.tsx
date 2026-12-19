@@ -211,6 +211,13 @@ function Scaling() {
             of every domain.</p>
         </li>
       </ol>
+      <p className="prose ink-2" style={{ marginTop: 12 }}>
+        Upscaling to a bigger target is addition, not a rewrite, because
+        the stages are stateless and queue-decoupled: shard the stream across more ingest processes (~1,840 certs/sec
+        each) for a larger firehose, add triage cores (pure maths, linear), add confirmation workers behind the queue
+        for more candidates, and add Postgres read replicas for the read-heavy console. Grow only the stage that is hot;
+        the triage threshold tunes the filter ratio to the capacity you run.
+      </p>
     </section>
   );
 }
