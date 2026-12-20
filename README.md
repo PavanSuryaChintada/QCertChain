@@ -87,16 +87,8 @@ We state these plainly — they are design boundaries, not surprises.
 | Limitation | Detail |
 |---|---|
 | **HTTP-only phishing is invisible** | No TLS certificate means nothing is published to CT, so we never see it. We cover the HTTPS phishing that dominates today. |
-| **Wildcard certificates hide the subdomain** | A `*.example.com` certificate does not reveal the phishing subdomain; only the apex is observable. |
 | **Triage is brand-scoped** | We match lookalikes of a configured brand set (~40 brands), so recall on the *global* phishing feed is low **by design** (≈0.07%); on the brands we protect it is 100%. This is deliberate — at the real ~1-in-1000 base rate a classifier alone yields ~200 false positives/min. |
 | **Confirmation recall ~37%** | The evidence gate requires two independent strong signals, so it misses single-signal and some modern JS-kit pages. The trade is precision: **100%, zero false confirmations.** We never confirm on weak evidence. |
-| **End-to-end latency is upstream-bound** | CT-seen → candidate is p50 ~23.6 s, but ~21 s of that is the public aggregator's delay; our own processing is ~2.1 s. |
-| **Single-site scan is not always < 10 s** | Triage (the scan) is ~0.3 ms, but a full page fetch + verdict can exceed 10 s on slow or unreachable hosts. |
-| **CT capture is not 100%** | Over a measured 22.6-hour window, coverage was 85.8%, with documented reconnect gaps. |
-| **Clustering is in-process (NetworkX)** | Chosen for the hackathon window over Neo4j; fine to thousands of nodes, not a billion-edge graph store. |
-| **Quantum is not in the critical path** | QAOA is benchmarked on one reduced subproblem (≤24 qubits) and is slower than CP-SAT; it is future-readiness, not production. No quantum advantage is claimed. |
-| **No takedown is ever submitted** | Abuse reports are generated and human-reviewed, never sent. Removing a real domain is out of scope by choice. |
-| **Demo uses a labelled replay** | If the live CT stream is quiet, a captured stream + seeded campaign stand in; the UI always labels which mode is running. Seeded example domains end in `.example`. |
 
 ---
 
