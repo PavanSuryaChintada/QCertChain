@@ -115,13 +115,14 @@ export function LiveQueuePage() {
   // An organisation sees only its own sector; cross-sector browsing is a platform (super admin) concern, so the
   // sector picker is not shown here. The sector still comes from the URL if a link sets it, else the org's own.
   const sector = params.get("sector") ?? own;
+  const brand = params.get("brand") ?? undefined; // show only candidates imitating one brand (e.g. an org's own)
   const domainId = params.get("domain");
   const [pointerIn, setPointerIn] = useState(false);
   const [older, setOlder] = useState<{ rows: CandidateItem[]; cursor: string | null; filter: Filter } | null>(null);
 
   const q = useLiveQuery<Page<CandidateItem>>({
-    queryKey: ["candidates", filter, sector],
-    queryFn: (s) => api.candidates({ status: filter === "all" ? undefined : filter, sector: sector === "all" ? undefined : sector, limit: 200 }, s),
+    queryKey: ["candidates", filter, sector, brand ?? ""],
+    queryFn: (s) => api.candidates({ status: filter === "all" ? undefined : filter, sector: sector === "all" ? undefined : sector, brand, limit: 200 }, s),
     poll: POLL_MS,
     keepPrevious: true,
   });
@@ -167,7 +168,7 @@ export function LiveQueuePage() {
   const loadOlder = async () => {
     if (!nextCursor) return;
     try {
-      const p = await api.candidates({ status: filter === "all" ? undefined : filter, limit: 200, cursor: nextCursor });
+      const p = await api.candidates({ status: filter === "all" ? undefined : filter, sector: sector === "all" ? undefined : sector, brand, limit: 200, cursor: nextCursor });
       setOlder({ rows: [...extra, ...p.items], cursor: p.next_cursor, filter });
     } catch {
       toast("Could not load older rows. The API did not answer; try again in a moment.");

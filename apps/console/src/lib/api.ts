@@ -396,7 +396,7 @@ export const api = {
   metrics: (signal?: AbortSignal) => get<Metrics>("/metrics", signal),
   metricsReport: (signal?: AbortSignal) => get<MetricsReport>("/metrics/report", signal),
 
-  candidates: (p: { status?: string; min_score?: number; sector?: string; limit?: number; cursor?: string | null }, signal?: AbortSignal) =>
+  candidates: (p: { status?: string; min_score?: number; sector?: string; brand?: string; limit?: number; cursor?: string | null }, signal?: AbortSignal) =>
     get<Page<CandidateItem>>(`/candidates${qs(p)}`, signal),
   candidateCounts: (signal?: AbortSignal) => get<CandidateCounts>("/candidates/counts", signal),
   domain: (id: number, signal?: AbortSignal) => get<DomainDetail>(`/domains/${id}`, signal),

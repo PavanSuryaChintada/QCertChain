@@ -23,10 +23,10 @@ Sector = Literal["banking", "fintech", "ecommerce", "government", "telecom", "br
 
 @router.get("/candidates", response_model=Page[CandidateItem])
 def candidates(status: DomainStatus | None = None, min_score: float | None = Query(None, ge=0, le=1),
-               sector: Sector | None = None,
+               sector: Sector | None = None, brand: str | None = Query(None, max_length=120),
                limit: int = cursor.LimitQ, cursor_: str | None = Query(None, alias="cursor", max_length=512), s: Scope = Depends(get_scope)):
-    # a sector: the candidates imitating its brands (spec 2026-10-09 §5)
-    brands = [b for b, sec in brand_sectors().items() if sec == sector] if sector else None
+    # brand: the candidates imitating exactly one brand (e.g. "Aditya University"); else a sector's brands (spec 2026-10-09 §5)
+    brands = [brand] if brand else ([b for b, sec in brand_sectors().items() if sec == sector] if sector else None)
     rows = repo_domains.list_candidates(s, status=status, min_score=min_score, limit=limit,
                                         after=cursor.decode(cursor_, 2), brands=brands)
     return cursor.page(rows, limit, lambda r: [r["first_seen"], r["id"]])
