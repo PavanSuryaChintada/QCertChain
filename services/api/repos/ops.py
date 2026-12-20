@@ -25,6 +25,7 @@ def status_counts(s: Scope) -> dict:
     return dict(s.conn.execute(sa.text("""
         select (select name from organisations where id = :org) as org_name,
                (select category from organisations where id = :org) as org_category,
+               (select demo_brand from organisations where id = :org) as org_brand,
                (select count(*) from campaigns where org_id = :org and status = 'active') as campaigns_active,
                (select count(*) from domain_verdicts where org_id = :org and status = 'confirmed') as domains_confirmed,
                (select count(*) from org_domains where status = 'candidate') as domains_candidate,

@@ -77,7 +77,7 @@ export interface Metrics {
 export type ComponentKey = "ct" | "triage" | "confirm" | "enrich" | "graph" | "interdiction" | "evidence" | "ledger" | "email";
 export interface ComponentState { status: ComponentStatus; detail: string | null }
 export interface SystemStatus {
-  org: { slug: string; name: string; category?: string };
+  org: { slug: string; name: string; category?: string; brand?: string | null };
   key_kind: KeyKind;
   stream: StreamState;
   metrics: Metrics & { candidates_last_hour: number; confirmations_last_hour: number };
@@ -398,7 +398,7 @@ export const api = {
 
   candidates: (p: { status?: string; min_score?: number; sector?: string; brand?: string; limit?: number; cursor?: string | null }, signal?: AbortSignal) =>
     get<Page<CandidateItem>>(`/candidates${qs(p)}`, signal),
-  candidateCounts: (signal?: AbortSignal) => get<CandidateCounts>("/candidates/counts", signal),
+  candidateCounts: (brand?: string, signal?: AbortSignal) => get<CandidateCounts>(`/candidates/counts${qs({ brand })}`, signal),
   domain: (id: number, signal?: AbortSignal) => get<DomainDetail>(`/domains/${id}`, signal),
   reconfirm: (id: number) => post<Queued>(`/domains/${id}/confirm`),
 

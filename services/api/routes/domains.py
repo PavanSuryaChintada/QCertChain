@@ -33,9 +33,9 @@ def candidates(status: DomainStatus | None = None, min_score: float | None = Que
 
 
 @router.get("/candidates/counts", response_model=CandidateCounts)
-def candidate_counts(s: Scope = Depends(get_scope)):
+def candidate_counts(brand: str | None = Query(None, max_length=120), s: Scope = Depends(get_scope)):
     """Counts per status for the segmented filter (one statement), instead of a total on every page."""
-    return repo_domains.counts(s)
+    return repo_domains.counts(s, brand=brand)
 
 
 @router.get("/domains/{domain_id}", response_model=DomainDetail)

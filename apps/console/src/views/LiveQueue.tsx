@@ -115,7 +115,8 @@ export function LiveQueuePage() {
   // An organisation sees only its own sector; cross-sector browsing is a platform (super admin) concern, so the
   // sector picker is not shown here. The sector still comes from the URL if a link sets it, else the org's own.
   const sector = params.get("sector") ?? own;
-  const brand = params.get("brand") ?? undefined; // show only candidates imitating one brand (e.g. an org's own)
+  // An org with its own brand (demo_brand) sees only its brand's candidates by default — not the whole CT firehose.
+  const brand = params.get("brand") ?? sys?.org.brand ?? undefined;
   const domainId = params.get("domain");
   const [pointerIn, setPointerIn] = useState(false);
   const [older, setOlder] = useState<{ rows: CandidateItem[]; cursor: string | null; filter: Filter } | null>(null);
@@ -127,7 +128,7 @@ export function LiveQueuePage() {
     keepPrevious: true,
   });
   // Counts change slowly; polled at a third of the rate to stay well inside the request budget.
-  const counts = useLiveQuery<CandidateCounts>({ queryKey: ["candidate-counts"], queryFn: api.candidateCounts, poll: 15000, isEmpty: () => false });
+  const counts = useLiveQuery<CandidateCounts>({ queryKey: ["candidate-counts", brand ?? ""], queryFn: (s) => api.candidateCounts(brand, s), poll: 15000, isEmpty: () => false });
 
   const incoming = q.query.isPlaceholderData ? undefined : q.data?.items;
   const held = useHeldRows(incoming, pointerIn || domainId !== null, filter);

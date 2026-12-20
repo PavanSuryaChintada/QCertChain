@@ -22,14 +22,15 @@ def list_candidates(s: Scope, *, status: str | None, min_score: float | None, li
          "af": after[0] if after else None, "ai": after[1] if after else None}).mappings()]
 
 
-def counts(s: Scope) -> dict:
-    """Per-status counts for the segmented filter, in one statement."""
+def counts(s: Scope, *, brand: str | None = None) -> dict:
+    """Per-status counts for the segmented filter, in one statement. Optionally scoped to one matched brand."""
     return dict(s.conn.execute(sa.text("""
         select count(*) as all, count(*) filter (where status = 'candidate') as candidate,
                count(*) filter (where status = 'confirmed') as confirmed,
                count(*) filter (where status = 'dismissed') as dismissed,
                count(*) filter (where status = 'unreachable') as unreachable
-        from org_domains""")).mappings().one())
+        from org_domains
+        where (cast(:brand as text) is null or brand_matched = :brand)"""), {"brand": brand}).mappings().one())
 
 
 def detail(s: Scope, domain_id: int) -> dict | None:
