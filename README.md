@@ -2,6 +2,8 @@
 
 **Phishing campaign interdiction.** Catch the certificate before the email is sent, and take the whole campaign down in four moves.
 
+> **HackWithAditya 2026 · HWA26-JUPQ · Team Qtron (No. 129)** — Chintada Pavan Surya (lead) · Guna Sree Kimidi · Divya Pyla · Ramya Sri Pallati.
+> Phase-2 requirement-by-requirement mapping with measured evidence: [`jupq submission/REQUIREMENTS_COVERAGE.md`](jupq%20submission/REQUIREMENTS_COVERAGE.md).
 
 ---
 
@@ -43,6 +45,19 @@ A URL classifier. Paste a URL, get *"malicious: 94%."*
 | 3 | **Confirm** | Fetch, screenshot, DOM. Cloned login + foreign credential POST. Evidence, not prediction. |
 | 4 | **Cluster** | Infrastructure graph → campaigns |
 | 5 | **Interdict** | Maximum coverage under a takedown budget |
+
+## Phase-2 requirements (HWA26-JUPQ)
+
+| # | Requirement | Status | Where |
+|---|-------------|--------|-------|
+| R1 | Phishing discovery from CT | ✅ | Console → Live queue; 19 real `*.adityauniversty.in` lookalikes seeded as one campaign |
+| R2 | Classification & campaign clustering | ✅ | Confirmation gate precision **100%** (0 false confirmations); campaigns by kit/hosting/favicon hash |
+| R3 | Takedown reporting | ✅ | Evidence pack + abuse report generated (**never sent**); 400 bundles anchored, 25/25 re-verified |
+| R4 | Role-based access & evidence protection | ✅ | 4 key kinds, RLS on every table, 401/403/429, audit log, hashes-only on-chain |
+| R5 | Telugu/Hindi + accessible web app | ✅ | EN/TE/HI on every screen (888 strings), voice alerts, Lighthouse a11y 92 |
+| NFR | Performance, tests, one-command setup | ✅ | Triage ~0.3 ms, 68% backend coverage, `python -m scripts.demo up` |
+
+Every figure is measured and regenerated from [`reports/metrics.json`](reports/metrics.json). Full mapping and the honest metrics story (why recall is reported the way it is, and why catching the certificate beats classifying the URL): [`jupq submission/REQUIREMENTS_COVERAGE.md`](jupq%20submission/REQUIREMENTS_COVERAGE.md).
 
 ## Architecture
 
