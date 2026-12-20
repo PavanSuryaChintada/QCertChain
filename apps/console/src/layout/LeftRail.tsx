@@ -5,7 +5,8 @@ import { useT } from "../lib/i18n";
 import { Button } from "../components/Button";
 
 export const NAV = [
-  { to: "/", label: "Architecture", tkey: "nav.overview", end: true },
+  { to: "/", label: "Dashboard", tkey: "nav.dashboard", end: true },
+  { to: "/architecture", label: "Architecture", tkey: "nav.overview" },
   { to: "/tour", label: "How it works", tkey: "nav.tour" },
   { to: "/technical", label: "Technical approach", tkey: "nav.technical" },
   { to: "/scalability", label: "Scalability", tkey: "nav.scalability" },

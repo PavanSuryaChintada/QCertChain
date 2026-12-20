@@ -77,7 +77,7 @@ it("start opens step one; Next and Back move between pages; the last step ends t
   const { result } = renderHook(() => ({ tour: useTour(), loc: useLocation() }), { wrapper: wrap(reads()) });
   await act(async () => { await result.current.tour.start({ full: true }); });
   expect(result.current.tour.state).toMatchObject({ active: true, index: 0 });
-  expect(result.current.loc.pathname).toBe("/");
+  expect(result.current.loc.pathname).toBe("/architecture");
   for (let i = 1; i <= 4; i++) act(() => result.current.tour.next());
   expect(result.current.loc.pathname).toBe("/campaigns/big");
   act(() => result.current.tour.back());

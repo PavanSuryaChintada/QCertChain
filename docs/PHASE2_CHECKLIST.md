@@ -62,7 +62,7 @@
 | Works at 360px; Lighthouse/a11y ≥90 | Lighthouse 12 at 360×740 mobile (`reports/lighthouse/`): accessibility **92**, best practices **100** (landing, metrics, architecture). The two flagged issues (caption contrast, definition list) are fixed since. Performance 54–68, measured on a loaded laptop. | Ready |
 | ≤5-step onboarding, replayable | **How it works** (`/tour`): a **5-step** onboarding (pipeline → confirmation → takedown plan → evidence → ledger), replayable any time; `/tour?full=1` is the full 11-step walkthrough. | Ready |
 
-**Show in demo:** switch to తెలుగు in the header → every page translates; turn Voice alerts on and it speaks; `/tour` replays.
+**Show in demo:** the signed-in home is the **Dashboard** (`/`) — live KPI tiles (candidates, confirmed, active campaigns, certs/sec), most recent confirmed domains, and per-stage pipeline health, all per-tenant and translated; switch to తెలుగు in the header → every page, dashboard included, translates; turn Voice alerts on and it speaks; `/tour` replays. (Architecture diagram moved to `/architecture`.)
 
 ## NFR — performance, tests, one-command (4 pts, MC-4)
 

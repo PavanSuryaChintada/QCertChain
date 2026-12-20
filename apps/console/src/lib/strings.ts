@@ -1,5 +1,13 @@
 /** Screen-wide Telugu and Hindi strings, keyed by the English text on screen. `#` stands for a number. */
 export const TE: Record<string, string> = {
+ "Live overview, refreshed every 5 seconds.": "ప్రత్యక్ష అవలోకనం, ప్రతి 5 సెకన్లకు రిఫ్రెష్ అవుతుంది.",
+ "Certificates per second": "సెకనుకు సర్టిఫికెట్లు",
+ "Recent confirmed domains": "ఇటీవల ధృవీకరించబడిన డొమైన్లు",
+ "New candidates (last hour)": "కొత్త అనుమానితాలు (గత గంట)",
+ "Confirmed (last hour)": "ధృవీకరించబడినవి (గత గంట)",
+ "Pipeline health": "పైప్‌లైన్ ఆరోగ్యం",
+ "No confirmed domains yet.": "ఇంకా ధృవీకరించబడిన డొమైన్లు లేవు.",
+ "Go to the dashboard": "డాష్‌బోర్డ్‌కు వెళ్ళండి",
  "At": "వద్ద",
  "By": "ద్వారా",
  "Go": "వెళ్ళు",
@@ -891,6 +899,14 @@ export const TE: Record<string, string> = {
 };
 
 export const HI: Record<string, string> = {
+ "Live overview, refreshed every 5 seconds.": "लाइव अवलोकन, हर 5 सेकंड में रिफ़्रेश होता है।",
+ "Certificates per second": "प्रति सेकंड प्रमाणपत्र",
+ "Recent confirmed domains": "हाल ही में पुष्ट डोमेन",
+ "New candidates (last hour)": "नए संदिग्ध (पिछला घंटा)",
+ "Confirmed (last hour)": "पुष्ट (पिछला घंटा)",
+ "Pipeline health": "पाइपलाइन स्थिति",
+ "No confirmed domains yet.": "अभी तक कोई पुष्ट डोमेन नहीं।",
+ "Go to the dashboard": "डैशबोर्ड पर जाएँ",
  "At": "पर",
  "By": "द्वारा",
  "Go": "जाएँ",

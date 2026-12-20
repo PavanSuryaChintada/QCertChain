@@ -29,7 +29,7 @@ function Start() {
 function Pages() {
   return (
     <Routes>
-      <Route path="/" element={<div data-tour="architecture">diagram</div>} />
+      <Route path="/architecture" element={<div data-tour="architecture">diagram</div>} />
       <Route path="/queue" element={
         <div>
           <div data-tour="status-filter" role="radiogroup" aria-label="Filter"><button role="radio" aria-checked="true">All</button></div>
@@ -44,7 +44,7 @@ function Pages() {
 function setup(waitMs = 50, extra: ReactNode = null) {
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MemoryRouter initialEntries={["/"]}>
+      <MemoryRouter initialEntries={["/architecture"]}>
         <TourProvider reads={stub()}><Pages />{extra}<Start /><TourOverlay waitMs={waitMs} /></TourProvider>
       </MemoryRouter>
     </QueryClientProvider>,

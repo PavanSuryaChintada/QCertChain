@@ -14,6 +14,18 @@ export interface HelpEntry {
 
 const HELP_ENTRIES = {
   "/": {
+    title: "Dashboard",
+    terms: ["candidate", "confirmed", "ct"],
+    what: "The live overview: how many names are waiting, how many are confirmed, the active campaigns, the stream rate, the most recent confirmed domains, and each pipeline stage's status.",
+    read: [
+      { label: "The tiles", text: "Candidates waiting, confirmed domains, active campaigns and certificates per second. Click a tile to open its page." },
+      { label: "Recent confirmed", text: "The latest domains confirmed on page evidence, newest first. Click one to open its case." },
+      { label: "Pipeline health", text: "Each stage's status square: filled ok, half-filled degraded, crossed and grey failed, hollow no report yet." },
+    ],
+    data: "One batched status request every five seconds, plus the latest confirmed domains.",
+    notClaimed: "A confirmed count is domains that passed the evidence gate. A candidate is suspicious, not accused.",
+  },
+  "/architecture": {
     title: "Architecture",
     terms: ["ct", "statusSquare", "triage"],
     what: "The whole pipeline on one diagram, from the certificate stream to the console, with each stage's live status.",

@@ -5,7 +5,7 @@ import { SystemIndicator } from "../components/StatusIndicator";
 import { ViewStateView } from "../components/States";
 import { Fact, PageHeader, Section } from "../components/Page";
 
-const COMPONENTS: { key: ComponentKey; label: string }[] = [
+export const COMPONENTS: { key: ComponentKey; label: string }[] = [
   { key: "ct", label: "CT firehose" }, { key: "triage", label: "Triage" }, { key: "confirm", label: "Confirm" },
   { key: "enrich", label: "Enrich" }, { key: "graph", label: "Campaign graph" }, { key: "interdiction", label: "Interdiction" },
   { key: "evidence", label: "Evidence" }, { key: "ledger", label: "Ledger" }, { key: "email", label: "Email" },

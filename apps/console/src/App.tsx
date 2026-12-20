@@ -2,6 +2,7 @@ import { Route, Routes } from "react-router-dom";
 import { Header } from "./layout/Header";
 import { LeftRail } from "./layout/LeftRail";
 import { ArchitecturePage } from "./views/Architecture";
+import { DashboardPage } from "./views/Dashboard";
 import { LiveQueuePage } from "./views/LiveQueue";
 import { CampaignsPage } from "./views/Campaigns";
 import { CampaignDetailPage } from "./views/CampaignView";
@@ -23,7 +24,7 @@ function NotFound() {
   return (
     <div>
       <PageHeader title="Page not found" />
-      <p className="prose ink-2">This address does not match a console page. <Link className="link" to="/">Go to the architecture overview</Link>.</p>
+      <p className="prose ink-2">This address does not match a console page. <Link className="link" to="/">Go to the dashboard</Link>.</p>
     </div>
   );
 }
@@ -36,7 +37,8 @@ export default function App() {
       <main className="main">
         <div className="content">
           <Routes>
-            <Route path="/" element={<ArchitecturePage />} />
+            <Route path="/" element={<DashboardPage />} />
+            <Route path="/architecture" element={<ArchitecturePage />} />
             <Route path="/technical" element={<TechnicalPage />} />
             <Route path="/scalability" element={<ScalabilityPage />} />
             <Route path="/tour" element={<TourStartPage />} />

@@ -18,6 +18,7 @@ const STORE_KEY = "qcc_lang";
  *  translated — a missing key falls back to English, never to a blank. */
 const DICT: Record<Lang, Record<string, string>> = {
   en: {
+    "nav.dashboard": "Dashboard",
     "nav.overview": "Architecture", "nav.queue": "Live queue", "nav.campaigns": "Campaigns", "nav.evidence": "Evidence",
     "nav.email": "Email analyzer", "nav.ledger": "Ledger", "nav.metrics": "Metrics", "nav.ops": "Ops log",
     "nav.technical": "Technical approach", "nav.scalability": "Scalability", "nav.tour": "How it works", "nav.health": "System health",
@@ -42,6 +43,7 @@ const DICT: Record<Lang, Record<string, string>> = {
     "landing.signin": "Sign in", "landing.readonly": "Read-only", "landing.try": "Try the console",
   },
   te: {
+    "nav.dashboard": "డాష్‌బోర్డ్",
     "nav.overview": "నిర్మాణం", "nav.queue": "ప్రత్యక్ష క్యూ", "nav.campaigns": "ప్రచారాలు", "nav.evidence": "సాక్ష్యం",
     "nav.email": "ఇమెయిల్ విశ్లేషణ", "nav.ledger": "లెడ్జర్", "nav.metrics": "కొలమానాలు", "nav.ops": "కార్యకలాపాల లాగ్",
     "nav.technical": "సాంకేతిక విధానం", "nav.scalability": "స్కేలబిలిటీ", "nav.tour": "ఇది ఎలా పనిచేస్తుంది", "nav.health": "సిస్టమ్ స్థితి",
@@ -66,6 +68,7 @@ const DICT: Record<Lang, Record<string, string>> = {
     "landing.signin": "సైన్ ఇన్", "landing.readonly": "చదవడానికి మాత్రమే", "landing.try": "కన్సోల్‌ను ప్రయత్నించండి",
   },
   hi: {
+    "nav.dashboard": "डैशबोर्ड",
     "nav.overview": "संरचना", "nav.queue": "लाइव क्यू", "nav.campaigns": "अभियान", "nav.evidence": "साक्ष्य",
     "nav.email": "ईमेल विश्लेषक", "nav.ledger": "बहीखाता", "nav.metrics": "मेट्रिक्स", "nav.ops": "ऑप्स लॉग",
     "nav.technical": "तकनीकी दृष्टिकोण", "nav.scalability": "स्केलेबिलिटी", "nav.tour": "यह कैसे काम करता है", "nav.health": "सिस्टम स्थिति",

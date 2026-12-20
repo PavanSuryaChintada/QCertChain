@@ -7,15 +7,15 @@ import { HelpButton } from "../help/HelpPanel";
 import { LanguageSwitcher } from "../components/LanguageSwitcher";
 
 const SECTION: Record<string, string> = {
-  queue: "Live queue", campaigns: "Campaigns", evidence: "Evidence", email: "Email analyzer", ledger: "Ledger",
-  metrics: "Metrics", health: "System health", ops: "Ops log", technical: "Technical approach", tour: "How it works",
-  scalability: "Scalability",
+  architecture: "Architecture", queue: "Live queue", campaigns: "Campaigns", evidence: "Evidence", email: "Email analyzer",
+  ledger: "Ledger", metrics: "Metrics", health: "System health", ops: "Ops log", technical: "Technical approach",
+  tour: "How it works", scalability: "Scalability",
 };
 
 export function Breadcrumb() {
   const { pathname } = useLocation();
   const parts = pathname.split("/").filter(Boolean);
-  const crumbs: { to: string; label: string; mono?: boolean }[] = [{ to: "/", label: "Architecture" }];
+  const crumbs: { to: string; label: string; mono?: boolean }[] = [{ to: "/", label: "Dashboard" }];
   if (parts[0]) crumbs.push({ to: `/${parts[0]}`, label: SECTION[parts[0]] ?? parts[0] });
   if (parts[1]) crumbs.push({ to: pathname, label: truncateHash(decodeURIComponent(parts[1])), mono: true });
   return (

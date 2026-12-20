@@ -36,7 +36,7 @@ const allRows = () => "/queue?status=all";
 
 export const STEPS: TourStep[] = [
   {
-    id: "pipeline", route: () => "/", target: "architecture", title: "The pipeline",
+    id: "pipeline", route: () => "/architecture", target: "architecture", title: "The pipeline",
     body: () => "Every HTTPS certificate is published to public Certificate Transparency logs before browsers trust it. QCertChain listens to those logs and moves each lookalike domain through triage, confirmation, campaign clustering, interdiction, evidence and the ledger. Each square is that stage's live status.",
     missing: () => "The pipeline diagram appears here once the page has loaded.",
     terms: ["ct", "triage", "statusSquare"],
