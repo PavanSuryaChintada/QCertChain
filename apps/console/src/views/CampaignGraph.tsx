@@ -7,6 +7,7 @@ export const KIND_LABEL: Record<NodeKind, string> = {
   ip: "Hosting IP", nameserver: "Nameserver", registrar: "Registrar", asn: "ASN", cert_issuer: "Certificate issuer",
   kit_hash: "Kit hash", favicon_hash: "Favicon hash",
   platform_resource: "Platform resource", cert: "Shared certificate", drop: "Credential drop", name_pattern: "Name pattern",
+  harvester: "Honey-token harvester",
 };
 
 const DOMAIN_FILL: Record<DomainStatus, string> = {
@@ -104,7 +105,7 @@ export function GraphLegend({ uncoverable = 0 }: { uncoverable?: number }) {
   return (
     <ul className="t-meta" aria-label="Graph legend" style={{ display: "flex", flexWrap: "wrap", gap: 16, marginTop: 12 }}>
       {li(<rect x="3" y="3" width="10" height="10" fill="var(--ink-2)" />, "Target-eligible: hosting IP, nameserver, registrar, platform resource (filled square)")}
-      {li(<circle cx="8" cy="8" r="5" fill="var(--paper)" stroke="var(--ink-2)" strokeWidth="1.25" strokeDasharray="2 2" />, "Evidence only: ASN, issuer, kit, favicon, shared certificate, credential drop, name pattern (hollow dashed circle)")}
+      {li(<circle cx="8" cy="8" r="5" fill="var(--paper)" stroke="var(--ink-2)" strokeWidth="1.25" strokeDasharray="2 2" />, "Evidence only: ASN, issuer, kit, favicon, shared certificate, credential drop, name pattern, honey-token harvester (hollow dashed circle)")}
       {li(<rect x="3" y="3" width="10" height="10" fill="var(--action)" />, "Selected takedown target, with its rank")}
       {li(<circle cx="8" cy="8" r="3" fill="var(--confirmed)" />, "Confirmed domain")}
       {li(<circle cx="8" cy="8" r="3" fill="var(--candidate)" />, "Suspicious - not verified")}

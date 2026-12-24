@@ -45,7 +45,7 @@ export interface Session { token: string; expires_at: string }
 /** Super admin sessions are keys too (`qcc_superadmin_…`): they open the platform panel, never an organisation. */
 export const isSuperadminKey = (k: string | null): boolean => !!k && k.startsWith("qcc_superadmin_");
 export type NodeKind = "ip" | "asn" | "nameserver" | "cert_issuer" | "kit_hash" | "favicon_hash" | "registrar"
-  | "platform_resource" | "cert" | "drop" | "name_pattern";
+  | "platform_resource" | "cert" | "drop" | "name_pattern" | "harvester";
 export type Route = "hosting" | "dns" | "registrar" | "platform";
 
 export interface Problem { type: string; title: string; status: number; detail?: string | null; instance?: string | null }
@@ -127,6 +127,17 @@ export interface MonitorAlert {
   status: MonitorStatus; created_at: string;
 }
 export type MonitorCounts = Record<MonitorStatus, number>;
+
+// ---------- honey-token logins (P9) ----------
+export interface CanaryEvent {
+  occurred_at: string; via: "trap" | "check"; source_ip: string | null; user_agent: string | null;
+  exact_password: boolean; event_sha256: string; signed: boolean;
+}
+/** Never the username or password: only that a fake login was typed in, where the page sent it, and its uses. */
+export interface CanaryLogin {
+  id: number; status: "minted" | "injected" | "failed"; sent_to: string[]; error: string | null;
+  minted_at: string; injected_at: string | null; events: CanaryEvent[];
+}
 
 // ---------- campaigns / interdiction ----------
 export interface Campaign {
@@ -470,4 +481,6 @@ export const api = {
   monitorCounts: (signal?: AbortSignal) => get<MonitorCounts>("/monitor/alerts/counts", signal),
   reviewAlert: (id: number, status: Exclude<MonitorStatus, "needs_review">) =>
     post<MonitorAlert>(`/monitor/alerts/${id}/review`, { status }),
+  honeytokens: (id: number, signal?: AbortSignal) => get<CanaryLogin[]>(`/domains/${id}/honeytokens`, signal),
+  feedHoneytoken: (id: number) => post<CanaryLogin>(`/domains/${id}/honeytoken`, { confirm: true }),
 };

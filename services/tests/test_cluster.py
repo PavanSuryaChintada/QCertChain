@@ -13,7 +13,8 @@ from services.graph.cluster import cluster
 def test_weights_and_routes_are_the_spec_values():
     assert EDGE_WEIGHTS == {"kit_hash": 1.0, "favicon_hash": 0.85, "ip": 0.80, "nameserver": 0.60, "asn": 0.35,
                             "cert_issuer": 0.15, "registrar": 0.15,
-                            "platform_resource": 1.0, "cert": 1.0, "drop": 1.0, "name_pattern": 0.45}  # P2/P3
+                            "platform_resource": 1.0, "cert": 1.0, "drop": 1.0, "name_pattern": 0.45,  # P2/P3
+                            "harvester": 0.8}  # P9
     assert TAKEDOWN_ROUTE == {"ip": "hosting", "nameserver": "dns", "registrar": "registrar",
                               "platform_resource": "platform"}  # P2: the attacker's own resource on a platform
 

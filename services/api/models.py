@@ -176,6 +176,45 @@ class MonitorReview(BaseModel):
     status: Literal["dismissed", "escalated"]
 
 
+# ---- honey-token logins (P9) -----------------------------------------------------------------------
+class CanaryEventOut(BaseModel):
+    occurred_at: datetime
+    via: Literal["trap", "check"]
+    source_ip: str | None = None
+    user_agent: str | None = None
+    exact_password: bool
+    event_sha256: str
+    signed: bool
+
+
+class CanaryLoginOut(BaseModel):
+    """Never the username or password: only that a fake login was typed in, where the page sent it, and its uses."""
+    id: int
+    status: Literal["minted", "injected", "failed"]
+    sent_to: list[str] = []
+    error: str | None = None
+    minted_at: datetime
+    injected_at: datetime | None = None
+    events: list[CanaryEventOut] = []
+
+
+class HoneytokenFeed(BaseModel):
+    confirm: Literal[True]  # D10b: a person asks, per domain, knowing the page will see our address
+
+
+class HoneytokenCheck(BaseModel):
+    """How a bank's login backend asks whether a login it just received is one of ours."""
+    username: str = Field(min_length=1, max_length=256)
+    password: str = Field(max_length=256)
+    source_ip: str | None = Field(None, max_length=64)
+    user_agent: str | None = Field(None, max_length=512)
+
+
+class HoneytokenCheckOut(BaseModel):
+    canary: bool
+    exact_password: bool | None = None
+
+
 # ---- campaigns -------------------------------------------------------------------------------------
 class CampaignOut(BaseModel):
     id: str

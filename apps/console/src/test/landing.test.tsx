@@ -100,7 +100,8 @@ it("what is not built yet is only under On the roadmap, and nothing is ever sent
   for (const t of [/Slack/, /Safe Browsing/, /SSO/]) expect(within(roadmap).getByText(t)).toBeInTheDocument();
   const page = document.body.textContent ?? "";
   expect(page).toMatch(/never sent automatically/i);
-  expect(page).not.toMatch(/honey/i);
+  expect(page).toMatch(/Honey-token logins, on request/);  // built (P9): described with the offer, not the roadmap
+  expect(within(roadmap).queryByText(/honey/i)).toBeNull();
   for (const built of screen.getAllByRole("region").filter((r) => r !== roadmap))
     expect(built.textContent ?? "").not.toMatch(/Slack|Safe Browsing|SmartScreen|PagerDuty|SSO/);
 });

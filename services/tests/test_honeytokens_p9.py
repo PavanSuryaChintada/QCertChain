@@ -1,0 +1,154 @@
+"""P9 honey-token logins: minting, the refusal rules, and a real browser typing into a local fictional kit whose
+collector is a different origin (the rehearsal of what a kit does). No database here; see test_honeytokens_p9_db."""
+import dataclasses
+import threading
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from types import SimpleNamespace
+from urllib.parse import parse_qs
+
+import pytest
+
+from services.honeytoken import canary
+
+KIT = """<!doctype html><html><head><title>QCert Bank login</title></head><body>
+<header><nav><ul><li><a href="#">Home</a></li><li><a href="#">Help</a></li></ul></nav></header>
+<main><section><h1>QCert Bank</h1><p>Fictional bank used for a security drill: never enter real details.</p>
+<form method="post" action="{action}"><label>User ID <input name="uid" type="text"></label>
+<label>Password <input name="pwd" type="password"></label>{extra}<button type="submit">Sign in</button></form>
+</section></main><footer><p>QCert</p><span>drill</span><em>only</em></footer></body></html>"""
+
+
+def test_minted_logins_are_unique_strong_and_look_like_a_person():
+    seen = set()
+    for _ in range(300):
+        user, pw = canary.mint_login()
+        assert user[:8].isalpha() and user[8:].isdigit() and len(user) == 12
+        assert len(pw) == 14 and any(c.isupper() for c in pw) and any(c.isdigit() for c in pw)
+        seen.add(user)
+    assert len(seen) == 300
+
+
+def test_digests_hide_the_value_and_compare_usernames_like_a_bank():
+    k = b"k" * 32
+    assert canary.digest(k, " Alice0001 ", username=True) == canary.digest(k, "alice0001", username=True)
+    assert canary.digest(k, "Pw!1") != canary.digest(k, "pw!1")  # passwords are case-sensitive
+    assert "alice" not in canary.digest(k, "alice0001", username=True)
+    assert canary.digest(b"other", "x") != canary.digest(k, "x")
+
+
+def test_the_key_falls_back_to_the_collector_key_and_none_without_either(monkeypatch):
+    monkeypatch.setattr(canary, "SETTINGS", dataclasses.replace(canary.SETTINGS, honeytoken_secret="",
+                                                                collector_private_key=""))
+    assert canary.secret() is None
+    monkeypatch.setattr(canary, "SETTINGS", dataclasses.replace(canary.SETTINGS, collector_private_key="ab" * 32))
+    assert canary.secret() and canary.secret() != b"ab" * 32
+
+
+def _d(**kw):
+    base = dict(status="confirmed", source="certstream", etld1="qcertbank-login.top", dom_hash="h" * 64)
+    return SimpleNamespace(**{**base, **kw})
+
+
+@pytest.mark.parametrize("d,last,code", [
+    (_d(status="candidate"), None, 409),
+    (_d(status="dismissed"), None, 409),
+    (_d(source="seed"), None, 409),
+    (_d(etld1="sbi.co.in"), None, 409),           # a protected company's own domain
+    (_d(dom_hash=None), None, 409),
+    (_d(), datetime.now(timezone.utc), 429),        # one per 24 hours
+])
+def test_injection_is_refused_unless_every_rule_holds(monkeypatch, d, last, code):
+    from services.api.routes import honeytokens as r
+    monkeypatch.setattr(canary, "SETTINGS", dataclasses.replace(canary.SETTINGS, honeytoken_secret="s"))
+    assert r._refusal(d, last)[0] == code
+    assert r._refusal(_d(), None) is None
+
+
+def test_the_admin_switch_refuses_everything(monkeypatch):
+    from services.api.routes import honeytokens as r
+    monkeypatch.setattr(r, "SETTINGS", dataclasses.replace(r.SETTINGS, honeytoken_injection="off"))
+    assert r._refusal(_d(), None)[0] == 503
+
+
+# ---- a real browser against a local fictional kit ------------------------------------------------------------------
+class _Server:
+    def __init__(self, page: str = ""):
+        self.page, self.posts = page, []
+        outer = self
+
+        class H(BaseHTTPRequestHandler):
+            def do_GET(self):
+                body = outer.page.encode()
+                self.send_response(200)
+                self.send_header("content-type", "text/html")
+                self.send_header("content-length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def do_POST(self):
+                n = int(self.headers.get("content-length") or 0)
+                outer.posts.append({k: v[0] for k, v in parse_qs(self.rfile.read(n).decode()).items()})
+                self.send_response(200)
+                self.send_header("content-type", "text/html")
+                self.end_headers()
+                self.wfile.write(b"<p>Verification pending</p>")
+
+            def log_message(self, *a):
+                pass
+
+        self.httpd = HTTPServer(("127.0.0.1", 0), H)
+        self.url = f"http://127.0.0.1:{self.httpd.server_port}/"
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+
+    def close(self):
+        self.httpd.shutdown()
+
+
+@pytest.fixture
+async def browser_ok():
+    from services.enrich.fetch import _shared_browser, close_shared_browser
+    try:
+        await _shared_browser()
+    except Exception as e:  # noqa: BLE001
+        pytest.skip(f"no Chromium for Playwright here: {e}")
+    yield
+    await close_shared_browser()
+
+
+async def _run(extra: str = "", expected=None):
+    from services.enrich.fingerprint import dom_structure_hash
+    from services.honeytoken.inject import inject_login
+    collector, kit = _Server(), _Server()
+    kit.page = KIT.format(action=collector.url + "c", extra=extra)
+    try:
+        exp = dom_structure_hash(kit.page) if expected is None else expected
+        inj = await inject_login(kit.url, "abcdefgh1234", "Pw!x9Pw!x9Pw!x", expected_kit=exp, user_agent="UA",
+                                 guard=False, timeout_s=15)
+        return inj, collector, kit
+    finally:
+        collector.close()
+        kit.close()
+
+
+async def test_a_confirmed_kit_is_typed_into_once_and_we_see_where_it_sent_the_login(browser_ok):
+    inj, collector, _ = await _run()
+    assert inj.status == "injected", inj.error
+    assert inj.sent_to == [collector.url.rstrip("/")]
+    assert collector.posts == [{"uid": "abcdefgh1234", "pwd": "Pw!x9Pw!x9Pw!x"}]
+
+
+async def test_a_changed_page_is_never_typed_into(browser_ok):
+    inj, collector, _ = await _run(expected="0" * 64)
+    assert inj.status == "failed" and "changed" in inj.error and collector.posts == []
+
+
+async def test_a_page_with_two_password_fields_is_never_typed_into(browser_ok):
+    inj, collector, _ = await _run(extra='<input name="pwd2" type="password">', expected="")
+    assert inj.status == "failed" and "one password field" in inj.error and collector.posts == []
+
+
+async def test_the_guard_blocks_a_private_address_before_anything_loads():
+    from services.honeytoken.inject import inject_login
+    inj = await inject_login("http://127.0.0.1:9/", "u", "p", expected_kit=None, user_agent="UA")
+    assert inj.status == "failed" and "non-public" in (inj.error or "")

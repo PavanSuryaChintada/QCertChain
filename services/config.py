@@ -76,6 +76,10 @@ class Settings:
     variant_user_agent: str = ("Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 "
                                "(KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1")
     variant_referer: str = "https://www.google.com/"
+    # P9 honey-token logins: HMAC key for the fake logins (empty: derived from COLLECTOR_PRIVATE_KEY), and the
+    # admin kill switch (anything but "on" refuses every injection)
+    honeytoken_secret: str = ""
+    honeytoken_injection: str = "on"
 
 
 def _parse_env_file(path: Path) -> dict[str, str]:

@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 from services.api.deps import get_principal, rate_limit, require_key_header
 from services.api.timing import TimingMiddleware
 from services.api.routes import (accounts, admin, audit, campaigns, decoy, domains, email, evidence, hooks, ledger,
-                                 monitor, ops, plans, public, stream, superadmin)
+                                 honeytokens, monitor, ops, plans, public, stream, superadmin)
 from services.config import SETTINGS
 from services.ingest.triage import warm
 
@@ -95,7 +95,7 @@ def health():
 
 # Every router requires a valid key (401 otherwise). Org routers additionally take a Scope (deps.get_scope).
 for r in (stream.router, domains.router, campaigns.router, plans.router, evidence.router, ledger.router,
-          decoy.router, email.router, monitor.router, ops.router, admin.router, audit.router, superadmin.router, superadmin.sessions):
+          decoy.router, email.router, honeytokens.router, monitor.router, ops.router, admin.router, audit.router, superadmin.router, superadmin.sessions):
     app.include_router(r, dependencies=[Depends(require_key_header), Depends(get_principal), Depends(rate_limit)])
 # Keyless by design (spec 2026-10-09 §4): the super admin password login (throttled) and the public organisation
 # list, which shows read-only keys only; and the home page's live certificate panel (masked candidates, cached).
@@ -103,3 +103,6 @@ app.include_router(accounts.router)
 app.include_router(public.router)
 # Keyless by design: canary-token webhooks cannot send a key; a shared secret instead, and off unless configured.
 app.include_router(hooks.router)
+# Keyless by design (P9): the trap stands in for a bank's login page; it is rate-limited per address, stores
+# nothing unless the login is one of our honey tokens, and always answers "wrong username or password".
+app.include_router(honeytokens.trap)

@@ -25,6 +25,7 @@ export const OFFER: Item[] = [
   { title: "The fewest takedowns that stop it", text: "For each campaign the planner picks the few hosting providers, DNS providers or registrars whose action takes the most domains offline, and writes the abuse reports for your analysts." },
   { title: "Evidence that holds up", text: "Screenshot, page, certificate, DNS and WHOIS are fingerprinted, sealed into one signed Merkle root and anchored on a ledger, so anyone can check later that nothing was changed." },
   { title: "One organisation's detection protects the next", text: "Organisations share fingerprints of campaigns on the ledger, never their data. A phishing kit seen at one bank is recognised at the next." },
+  { title: "Honey-token logins, on request", text: "For a confirmed page, an analyst can have a unique fake login typed in once. When the attacker tries it at our trap, or your login asks us about it, you learn the kit is live and which server collects the stolen logins. Only a keyed hash of the login is kept." },
 ];
 
 export const EVIDENCE: Item[] = [

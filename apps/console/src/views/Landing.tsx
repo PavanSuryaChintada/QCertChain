@@ -14,20 +14,31 @@ import { HelpButton } from "../help/HelpPanel";
 import { api, CATEGORIES, toApiError, type PublicFeed, type PublicOrg } from "../lib/api";
 import { setKey } from "../lib/auth";
 
-const OFFER_ICONS = ["watch", "confirm", "campaign", "target", "seal", "network"];
+const OFFER_ICONS = ["watch", "confirm", "campaign", "target", "seal", "network", "key"];
 const SECURITY_ICONS = ["lock", "key", "chain", "hold", "gate"];
 const VERDICT_LABEL = { passed: "passed", candidate: "candidate", confirmed: "confirmed" } as const;
 
 /** The most characteristic thing in this world: the certificate log, with the system's decision on each line. Real
  *  certificates while the stream is up (owner decision 2026-10-10: candidate names arrive masked by the server);
  *  otherwise the labelled illustration, so the hosted page never looks broken when the laptop is off. */
-function CertificateLog() {
+function usePublicFeed(): PublicFeed | null {
   const feed = useQuery({ queryKey: ["public-certs"], queryFn: ({ signal }) => api.publicCerts(signal),
                           refetchInterval: 4000, retry: false });
   const f = feed.data;
   const up = f && Array.isArray(f.recent) && Array.isArray(f.candidates) && f.connection !== "down"
     && f.recent.length + f.candidates.length > 0;
-  return up ? <LiveLog feed={f} /> : <IllustratedLog />;
+  return up ? f : null;
+}
+
+function CertificateLog() {
+  const f = usePublicFeed();
+  return f ? <LiveLog feed={f} /> : <IllustratedLog />;
+}
+
+/** Top left of the hero: the running totals, large. Hidden until the stream has counted something. */
+function HeroStats() {
+  const f = usePublicFeed();
+  return f ? <Totals feed={f} /> : null;
 }
 
 function LiveLog({ feed }: { feed: PublicFeed }) {
@@ -35,7 +46,6 @@ function LiveLog({ feed }: { feed: PublicFeed }) {
   return (
     <figure className="ct-log ct-live" aria-label={`${mode}: certificates as they are logged, and the decision on each`}>
       <p className="ct-log-head"><span className="ct-mode">{mode}</span> Certificate Transparency log</p>
-      <Totals feed={feed} />
       <ol className="ct-log-rows">
         {feed.recent.map((r, i) => (
           <li key={r.name + r.ts} className="ct-row ct-passed" style={{ "--i": i } as CSSProperties}>
@@ -91,7 +101,8 @@ function Totals({ feed }: { feed: PublicFeed }) {
   if (!t?.certs || !t.since) return null;
   const n = (x?: number) => (x ?? 0).toLocaleString("en-IN");
   return (
-    <div data-testid="ct-totals">
+    <div data-testid="ct-totals" className="hero-stats" aria-label={`${feed.mode === "replay" ? "Replay" : "Live"} totals`}>
+      <p className="hero-stats-head"><span className="ct-mode">{feed.mode === "replay" ? "Replay" : "Live"}</span> Since the stream started</p>
       <dl className="ct-totals">
         <div><dt>Certificates checked</dt><dd>{n(t.certs)}</dd></div>
         <div><dt>In</dt><dd>{hours(t.since)}</dd></div>
@@ -478,6 +489,7 @@ export function LandingPage({ tourNote = false, signinNote = false }: { tourNote
                   The guided tour runs on live data: open an organisation under Try the console and the tour starts.
                 </p>
               )}
+              <HeroStats />
               <h1 id="hero-title" className="landing-title">{HERO.title}</h1>
               <p className="landing-lead">{HERO.lead}</p>
               <div style={{ display: "flex", gap: 16, marginTop: 24, flexWrap: "wrap", alignItems: "center" }}>

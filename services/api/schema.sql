@@ -168,7 +168,7 @@ create index if not exists infra_kind_idx on infra_nodes (kind, domain_count des
 alter table infra_nodes drop constraint if exists infra_nodes_kind_check;
 alter table infra_nodes add constraint infra_nodes_kind_check check (kind in
   ('ip','asn','nameserver','cert_issuer','kit_hash','favicon_hash','registrar',
-   'platform_resource','cert','drop','name_pattern'));
+   'platform_resource','cert','drop','name_pattern','harvester'));
 
 create table if not exists graph_edges (
   id        bigserial primary key,
@@ -689,6 +689,42 @@ create index if not exists monitor_alerts_open_idx on monitor_alerts (org_id, st
 -- P8: scanner and crawler traffic is tagged at ingest and never counts as attacker evidence
 alter table decoy_events add column if not exists scanner boolean not null default false;
 
+-- P9 honey-token logins (finish plan Phase 2, D10b): a unique fake login typed ONCE into a CONFIRMED phishing page,
+-- only after a person asks for it for that domain. Only keyed HMACs of the username and password are stored; the
+-- plaintext exists only inside the injecting request. A use of it (at the trap, or a bank's check) is an event.
+create table if not exists canary_logins (
+  id           bigserial primary key,
+  org_id       bigint not null default current_org() references organisations(id),
+  domain_id    bigint not null references domains(id) on delete cascade,
+  user_hmac    text not null unique check (user_hmac ~ '^[0-9a-f]{64}$'),
+  pass_hmac    text not null check (pass_hmac ~ '^[0-9a-f]{64}$'),
+  status       text not null default 'minted' check (status in ('minted','injected','failed')),
+  kit_hash     text,                -- the kit fingerprint at confirmation; injection aborts if the page changed
+  sent_to      text[],              -- origins the browser actually sent the form to (a JS kit's real exfil, too)
+  error        text,
+  requested_by text,                -- who asked (D10b: a person, per domain)
+  minted_at    timestamptz not null default now(),
+  injected_at  timestamptz
+);
+create index if not exists canary_logins_domain_idx on canary_logins (org_id, domain_id, minted_at desc);
+create table if not exists canary_login_events (
+  id             bigserial primary key,
+  org_id         bigint not null default current_org() references organisations(id),
+  canary_id      bigint not null references canary_logins(id) on delete cascade,
+  occurred_at    timestamptz not null default now(),
+  via            text not null check (via in ('trap','check')),
+  source_ip      inet,
+  user_agent     text,
+  exact_password boolean not null,
+  event_sha256   text not null check (event_sha256 ~ '^[0-9a-f]{64}$'),  -- signed, and anchored as an attestation
+  signature      text,              -- Ed25519 over the event JSON; null only when no signing key is configured
+  signer_pk      text
+);
+create index if not exists canary_events_idx on canary_login_events (org_id, canary_id, occurred_at desc);
+alter table ops_log drop constraint if exists ops_log_channel_check;
+alter table ops_log add constraint ops_log_channel_check check (channel in
+  ('stream','triage','confirm','enrich','graph','interdict','evidence','ledger','email','system','honeytoken'));
+
 -- ===============================================================
 -- SUPABASE  ·  every public table is exposed through PostgREST to anyone
 -- holding the publishable key. RLS on with ZERO policies => the anon and
@@ -714,7 +750,7 @@ grant select, insert, update, delete on all tables in schema public to qcc_app;
 grant usage, select on all sequences in schema public to qcc_app;
 revoke all on api_keys from qcc_app;          -- key material is read only by the auth step, before the role switch
 revoke insert, update, delete on organisations, certificates from qcc_app;
-revoke update on decoy_events, honeytokens from qcc_app;   -- observations are appended, never edited
+revoke update on decoy_events, honeytokens, canary_login_events from qcc_app;   -- observations are appended, never edited
 
 do $$
 declare t text;
@@ -722,7 +758,8 @@ begin
   foreach t in array array['domain_verdicts','campaign_snapshots','enrichment','infra_nodes','graph_edges','campaigns','interdiction_plans',
                            'plan_targets','benchmarks','evidence_bundles','evidence_artifacts','abuse_reports',
                            'email_analyses','known_kits','ledger_events','anchor_queue','decoy_events',
-                           'honeytokens','page_baselines','monitor_alerts'] loop
+                           'honeytokens','page_baselines','monitor_alerts',
+                           'canary_logins','canary_login_events'] loop
     execute format('drop policy if exists org_isolation on %I', t);
     execute format('create policy org_isolation on %I for all to qcc_app
                     using (org_id = current_org()) with check (org_id = current_org())', t);

@@ -1,9 +1,9 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { useCallback } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { api, toApiError, type DomainDetail as D, type Signal } from "../lib/api";
+import { api, toApiError, type CanaryLogin, type DomainDetail as D, type Signal } from "../lib/api";
 import { fmtDateTime, sentence } from "../lib/format";
-import { domainSeverity } from "../lib/status";
+import { domainSeverity, useStatus } from "../lib/status";
 import { useT } from "../lib/i18n";
 import { useLiveQuery } from "../lib/viewState";
 import { Drawer } from "../components/Drawer";
@@ -124,6 +124,85 @@ function AuditTrail({ d }: { d: D }) {
   );
 }
 
+const CANARY_STATUS: Record<CanaryLogin["status"], string> = {
+  minted: "being typed in", injected: "typed in and submitted", failed: "not typed in",
+};
+
+/** P9: a unique fake login typed once into a confirmed page, on a person's request; then every use of it. */
+function HoneyTokens({ d }: { d: D }) {
+  const toast = useToast();
+  const qc = useQueryClient();
+  const [asking, setAsking] = useState(false);
+  const readOnly = useStatus().data?.key_kind === "demo";
+  const list = useQuery({ queryKey: ["honeytokens", d.id], queryFn: ({ signal }) => api.honeytokens(d.id, signal),
+                          refetchInterval: 15000, retry: false });
+  const feed = useMutation({
+    mutationFn: () => api.feedHoneytoken(d.id),
+    onSuccess: (k) => {
+      setAsking(false);
+      toast(k.status === "injected"
+        ? `Fed. The page sent it to ${k.sent_to.join(", ") || "no address we could see"}. Uses will show here.`
+        : `Not fed: ${k.error ?? "the page could not be typed into"}.`);
+      void qc.invalidateQueries({ queryKey: ["honeytokens", d.id] });
+    },
+    onError: (err) => { setAsking(false); toast(errorCopy(toApiError(err), "the honey token")); },
+  });
+  const why = d.status !== "confirmed" ? "Only a confirmed phishing page can be fed a honey token."
+    : d.source === "seed" ? "This is a synthetic demo domain: there is no live page to type into."
+    : readOnly ? "The demo key is read-only." : null;
+  const rows = list.data ?? [];
+  return (
+    <section data-testid="honeytokens">
+      <h3 className="t-section">Honey tokens</h3>
+      <p className="t-meta" style={{ marginBottom: 8 }}>
+        A unique fake login, typed once into this page. When the attacker tries it at our trap (or the bank asks us
+        about it), we learn the kit is live and which server harvests it. Only a keyed hash of the login is kept.
+      </p>
+      {why ? <p className="t-meta">{why}</p> : asking ? (
+        <div className="panel" style={{ padding: 12, display: "grid", gap: 8 }} role="group" aria-label="Confirm the honey token">
+          <p className="t-meta" style={{ color: "var(--ink)" }}>
+            This types a new fake username and password into <span className="mono">{d.name}</span> once and submits
+            it. The page will see this computer's IP address. Nothing else on the page is touched and no report is sent.
+          </p>
+          <div style={{ display: "flex", gap: 8 }}>
+            <Button size="sm" variant="primary" onClick={() => feed.mutate()} disabled={feed.isPending}>
+              {feed.isPending ? "Typing it in…" : "Type it in once"}</Button>
+            <Button size="sm" onClick={() => setAsking(false)} disabled={feed.isPending}>Cancel</Button>
+          </div>
+        </div>
+      ) : <Button size="sm" onClick={() => setAsking(true)}>Feed a honey token</Button>}
+      {rows.length > 0 && (
+        <ol style={{ display: "grid", gap: 12, marginTop: 12 }}>
+          {rows.map((k) => (
+            <li key={k.id} style={{ paddingBottom: 8, borderBottom: "1px solid var(--hairline)" }}>
+              <p className="t-data">{fmtDateTime(k.minted_at)}: {CANARY_STATUS[k.status]}</p>
+              {k.status === "injected" && (
+                <p className="t-meta">The page sent it to <span className="mono" style={{ overflowWrap: "anywhere" }}>
+                  {k.sent_to.join(", ") || "no address we could see"}</span></p>
+              )}
+              {k.error && <p className="t-meta">{k.error}</p>}
+              {k.status === "injected" && (k.events.length === 0
+                ? <p className="t-meta">Not used yet.</p>
+                : (
+                  <ul style={{ display: "grid", gap: 4, marginTop: 4 }} aria-label="Uses of this honey token">
+                    {k.events.map((e) => (
+                      <li key={e.event_sha256} className="t-meta">
+                        Used <span className="mono">{fmtDateTime(e.occurred_at)}</span> {e.via === "trap" ? "at our trap" : "at the bank (check API)"}
+                        {e.source_ip && <> from <span className="mono">{e.source_ip}</span></>}
+                        {e.exact_password ? ", exact password" : ", username only"}
+                        {e.signed ? "; signed" : "; unsigned"} <HashDisplay value={e.event_sha256} label="event hash" />
+                      </li>
+                    ))}
+                  </ul>
+                ))}
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
+
 export function DomainBody({ d }: { d: D }) {
   const toast = useToast();
   const { t } = useT();
@@ -215,6 +294,7 @@ export function DomainBody({ d }: { d: D }) {
             ? "Not needed: the domain was confirmed while the page was up, and its evidence bundle holds the page."
             : "None saved yet. It is taken the first time the page loads during a confirmation attempt."}</p>}
       </section>
+      <HoneyTokens d={d} />
       <section>
         <h3 className="t-section">Enrichment</h3>
         {e ? (

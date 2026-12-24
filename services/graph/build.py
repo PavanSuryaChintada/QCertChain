@@ -22,7 +22,9 @@ EDGE_WEIGHTS = {"kit_hash": 1.0, "favicon_hash": 0.85, "ip": 0.80, "nameserver":
                 "cert_issuer": 0.15, "registrar": 0.15,
                 # P2/P3: a platform resource, one certificate over several names, and one credential-drop destination
                 # each belong to a single operator; a name pattern + issuer + issuance hour is circumstantial (medium)
-                "platform_resource": 1.0, "cert": 1.0, "drop": 1.0, "name_pattern": 0.45}
+                "platform_resource": 1.0, "cert": 1.0, "drop": 1.0, "name_pattern": 0.45,
+                # P9: the server that used our honey-token logins from two kits harvests for both (context, not a target)
+                "harvester": 0.8}
 # Takedown targets are ip / nameserver / registrar only (spec D9): TAKEDOWN_ROUTE, from services.graph.snapshot.
 
 # Shared infrastructure (review I6): millions of unrelated sites sit behind these. Sharing one says nothing

@@ -5,7 +5,7 @@ import type { CampaignGraph, DomainStatus, NodeKind } from "./api";
 // sits in a band above the clusters, with one line per cluster it touches.
 
 const ANCHOR_RANK: Record<NodeKind, number> = { platform_resource: 0, ip: 0, nameserver: 1, registrar: 2, asn: 3, kit_hash: 4, favicon_hash: 5,
-  drop: 5, cert: 5, name_pattern: 6, cert_issuer: 6 };
+  drop: 5, cert: 5, harvester: 5, name_pattern: 6, cert_issuer: 6 };
 const SPACING = 7;
 const GOLDEN = 2.399963;
 
