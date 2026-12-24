@@ -28,6 +28,7 @@ reports/*.tmp
 .superpowers/
 reports/ct_capture/*.log
 data/capture_full.jsonl
+data/capture_*.jsonl
 data/probe.jsonl
 apps/console/dist/
 apps/console/dist-e2e/
