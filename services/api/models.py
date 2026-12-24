@@ -96,6 +96,7 @@ class SignalOut(BaseModel):
     detail: str
     artifacts: list[str] = []   # what it rests on (S3b): two strong signals count only on different artifacts
     detector: str | None = None  # deception signals only (decoy_probe, honeytoken_use); page signals: the name
+    drop: str | None = None      # P3: where the credential goes (Telegram bot, host + path); the campaign key
 
 
 class ConfirmationOut(BaseModel):
@@ -122,6 +123,19 @@ class EnrichmentOut(BaseModel):
     errors: dict | None = None
 
 
+class PlatformOut(BaseModel):
+    platform: str
+    resource_id: str
+    abuse_route: str
+
+
+class FirstSightingOut(BaseModel):
+    root: str
+    collected_at: datetime | None = None
+    partial: bool = False
+    artifacts: list[str] = []
+
+
 class DomainDetail(BaseModel):
     id: int
     name: str
@@ -137,6 +151,29 @@ class DomainDetail(BaseModel):
     evidence_bundle_id: str | None
     case_token_id: int | None = None  # ERC-721 case token of that bundle (ANCHOR_CASES=true only)
     case_token_tx: str | None = None
+    platform: PlatformOut | None = None            # P2: a resource on a hosting platform: the takedown target
+    first_sighting: FirstSightingOut | None = None  # P5: what was there on the first look (on disk, signed)
+
+
+class MonitorAlert(BaseModel):
+    """P4: a change on a protected company's OWN page, for human review. Never a verdict."""
+    id: int
+    brand: str | None
+    url: str
+    kind: Literal["new_login_form", "form_action_foreign", "new_cert_name"]
+    detail: dict | None
+    status: Literal["needs_review", "dismissed", "escalated"]
+    created_at: datetime
+
+
+class MonitorAlertCounts(BaseModel):
+    needs_review: int = 0
+    dismissed: int = 0
+    escalated: int = 0
+
+
+class MonitorReview(BaseModel):
+    status: Literal["dismissed", "escalated"]
 
 
 # ---- campaigns -------------------------------------------------------------------------------------

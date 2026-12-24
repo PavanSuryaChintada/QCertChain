@@ -13,6 +13,10 @@ export const FEATURE_TEXT: Record<string, string> = {
   shape: "Long or hyphen-heavy name",
   allowlisted: "On the allowlist",
   public_suffix: "A public suffix",
+  skeleton_exact: "Brand spelled with look-alike characters",
+  multi_brand_cert: "Several brand-like names on one certificate",
+  platform_hosted: "Hosted on a shared platform (target: this resource)",
+  normalized: "Name with look-alikes folded",
   cap: "Capped at 1.0",
 };
 export const featureText = (f: string) => FEATURE_TEXT[f] ?? f.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());

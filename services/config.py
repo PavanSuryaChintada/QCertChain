@@ -70,6 +70,12 @@ class Settings:
     # "true": after a confirmed bundle is signed, queue an ERC-721 case receipt (CaseToken.mintCase) for the anchor
     # worker. Off by default. Only the bundle's Merkle root and the campaign id go on chain.
     anchor_cases: str = "false"
+    # P4: how often the monitor re-checks the protected companies' own pages
+    monitor_interval_s: int = 21600
+    # P6: the second, differently-dressed fetch of every candidate (a phone browser arriving from a search result)
+    variant_user_agent: str = ("Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 "
+                               "(KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1")
+    variant_referer: str = "https://www.google.com/"
 
 
 def _parse_env_file(path: Path) -> dict[str, str]:

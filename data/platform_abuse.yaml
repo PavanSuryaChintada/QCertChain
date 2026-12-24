@@ -1,0 +1,15 @@
+# P2: where a person reports ONE resource on a hosting platform. Text for the generated report only; nothing here is
+# ever contacted automatically (CLAUDE.md §2.1). Verify a route before using it; a platform not listed here is shown
+# as "not configured" in its report.
+netlify: {route: "https://www.netlify.com/abuse/"}
+vercel: {route: "https://vercel.com/abuse"}
+cloudflare-pages: {route: "https://abuse.cloudflare.com/"}
+cloudflare-workers: {route: "https://abuse.cloudflare.com/"}
+firebase: {route: "https://support.google.com/code/contact/cloud_platform_report"}
+google-app-engine: {route: "https://support.google.com/code/contact/cloud_platform_report"}
+gcs: {route: "https://support.google.com/code/contact/cloud_platform_report"}
+github-pages: {route: "https://github.com/contact/report-abuse"}
+aws-s3: {route: "abuse@amazonaws.com"}
+azure-app-service: {route: "https://msrc.microsoft.com/report/abuse"}
+azure-blob: {route: "https://msrc.microsoft.com/report/abuse"}
+azure-static: {route: "https://msrc.microsoft.com/report/abuse"}

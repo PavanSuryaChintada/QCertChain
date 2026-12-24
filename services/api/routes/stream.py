@@ -38,7 +38,7 @@ async def triage_lag(r) -> int:
 async def read_state(r) -> StreamState:
     st = await r.hgetall(STATE)
     req = await r.hgetall(MODE_REQ)
-    depth = {"certs_raw": await triage_lag(r), "enrich": await r.llen("enrich:queue")}
+    depth = {"certs_raw": await triage_lag(r), "enrich": await r.llen("enrich:queue") + await r.llen("enrich:queue:hi")}
     hb = datetime.fromisoformat(st["last_heartbeat"]) if st.get("last_heartbeat") else None
     # Ingest heartbeats every 5 s. Three missed beats = the process is gone: never show a dead stream as live.
     stale = hb is None or (datetime.now(timezone.utc) - hb).total_seconds() > STALE_AFTER_S

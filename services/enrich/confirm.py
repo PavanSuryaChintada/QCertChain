@@ -9,6 +9,7 @@ Every verdict carries the signals that produced it; the UI and the abuse report 
 """
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -23,6 +24,7 @@ from services.enrich.exfil import exfil_endpoints, foreign_post_endpoints
 from services.enrich.fetch import FetchedPage, Limiter, RateLimited, Unreachable, fetch
 from services.enrich.fingerprint import (extract_forms, favicon_hash, js_bundle_hashes,
                                          kit_hash, page_title)
+from services.enrich.platform import platform_resource
 from services.ingest.brands import Brand, etld1
 
 Strength = Literal["strong", "moderate", "weak"]
@@ -46,11 +48,42 @@ class Signal:
     strength: Strength
     detail: str
     artifacts: tuple[str, ...] = ()   # what the signal rests on: "endpoint:<site>", "dom:<hash>", "favicon:<hash>"
+    drop: str | None = None           # P3: where the credential goes (drop_key); the campaign graph's main key
 
     @property
     def delta(self) -> str:
         """δ in eq. 2, the detector. For every page signal the detector IS the signal name."""
         return self.name
+
+
+_TG_ID = re.compile(r"(?:bot)?(\d{6,12}):[A-Za-z0-9_-]{30,}")
+# mail APIs: the match names the service, not the operator (the API key is not in it), so no drop key
+_MAIL_API_HOSTS = frozenset({"api.mailgun.net", "api.sendgrid.com", "api.emailjs.com", "api.brevo.com",
+                             "api.sendinblue.com", "api.smtp2go.com"})
+
+
+def drop_key(target: str) -> str | None:
+    """The credential-drop destination as one operator's key: a Telegram bot id, else host + path without the query.
+    A shared service's bare host (api.telegram.org, formspree.io) is never a key: it is every kit's destination."""
+    if m := _TG_ID.search(target):
+        return f"telegram-bot:{m.group(1)}"
+    rest = target.split("://", 1)[-1].split("?")[0].split("#")[0]
+    host, _, path = rest.partition("/")
+    host, path = host.lower().rstrip("."), path.strip("/")
+    if not host or host in _MAIL_API_HOSTS or "telegram.org" in host or etld1(host) in _NO_OPERATOR_ID_SITES:
+        return None
+    return f"{host}/{path}" if path else (None if etld1(host) in _SHARED_DROP_SITES else host)
+
+
+# relays whose URL is the same for every customer (the operator's key travels in the request body): no key
+_NO_OPERATOR_ID_SITES = frozenset({"smtpjs.com", "web3forms.com", "staticforms.xyz", "emailjs.com", "mailgun.net",
+                                   "sendgrid.com", "brevo.com", "sendinblue.com", "smtp2go.com"})
+_SHARED_DROP_SITES = frozenset({"discord.com", "discordapp.com", "slack.com", "formspree.io", "getform.io",
+                                "formsubmit.co", "submit-form.com", "usebasin.com"})
+# live relay: the brand's own code and styles (scripts, stylesheets). Not images or icons: a hotlinked logo or favicon is
+# the same fact favicon_brand_match already rests on, and would let one observation count twice.
+_ASSET = re.compile(r"<script\b[^>]*\bsrc\s*=\s*[\"']?(https?://[^\"' >]+)"
+                    r"|<link\b(?=[^>]*\brel\s*=\s*[\"']?stylesheet)[^>]*\bhref\s*=\s*[\"']?(https?://[^\"' >]+)", re.I)
 
 
 @dataclass
@@ -164,8 +197,22 @@ def analyze_page(page: FetchedPage, domain: str, brand: Brand | None, known_kits
             brand_txt = f" (not {sorted(legit)[0]})" if legit else ""
             signals.append(Signal("credential_post_foreign_origin", "strong",
                                   f"form {f.method.upper()} with password field -> {target}{brand_txt}",
-                                  (f"endpoint:{_site(target)}",)))
+                                  (f"endpoint:{_site(target)}",), drop=drop_key(f.action_url)))
             break
+    # P3 live relay (adversary-in-the-middle): the page pulls the brand's own assets from the brand's real domain at
+    # request time AND its password form posts to an origin that is not the brand's (the proxy itself counts).
+    # One strong signal; it rests on the form's endpoint, so it never pairs with credential_post_foreign_origin.
+    brand_assets = sorted({u for m in _ASSET.findall(html) for u in m if u and _site(_host(u)) in legit_sites}) \
+        if legit_sites else []
+    if brand_assets and page_site not in legit_sites:
+        relay_form = next((f for f in forms if f.has_password and _site(_host(f.action_url) or page_site) not in legit_sites),
+                          None)
+        if relay_form:
+            target = _host(relay_form.action_url) or _host(page.final_url)
+            signals.append(Signal("live_relay", "strong",
+                                  f"page loads {len(brand_assets)} asset(s) from the real brand domain "
+                                  f"({brand_assets[0][:80]}) while its password form posts to {target}",
+                                  (f"endpoint:{_site(target)}",), drop=drop_key(relay_form.action_url)))
     dom = kit_hash(html)
     if dom is not None and dom in known_kits:
         signals.append(Signal("kit_dom_hash_match", "strong",
@@ -188,12 +235,12 @@ def analyze_page(page: FetchedPage, domain: str, brand: Brand | None, known_kits
                     seen.add(art)
                     signals.append(Signal("credential_exfil_endpoint", st["exfil"],
                                           f"credential page references {h.kind}: {h.match[:120]} (in {h.where[:120]})",
-                                          (art,)))
+                                          (art,), drop=drop_key(h.match)))
         if st.get("js_post", "off") != "off":
             for h in foreign_post_endpoints(html, scripts_src, page.final_url, legit_sites)[:MAX_INSTANCES]:
                 signals.append(Signal("credential_post_foreign_origin_js", st["js_post"],
                                       f"credential page's code POSTs to {h.origin} ({h.match[:120]}, in {h.where[:120]})",
-                                      (f"endpoint:{_site(_host(h.origin))}",)))
+                                      (f"endpoint:{_site(_host(h.origin))}",), drop=drop_key(h.match)))
 
     # ---- moderate -------------------------------------------------------------------------------
     if brand and page_site not in legit_sites:
@@ -221,17 +268,29 @@ def analyze_page(page: FetchedPage, domain: str, brand: Brand | None, known_kits
 async def confirm(domain: str, brand: Brand | None, *, known_kits: dict[str, str],
                   brand_favicons: dict[str, set[str]], issuer: str | None, limiter: Limiter | None = None,
                   use_playwright: bool = True, now: datetime | None = None,
-                  signal_strengths: dict[str, str] | None = None
+                  signal_strengths: dict[str, str] | None = None, variant_fetch: bool = True
                   ) -> tuple[ConfirmResult, FetchedPage | None, Enrichment]:
     """candidate -> confirmed | dismissed | unreachable | candidate (insufficient evidence / rate limited).
     The page fetch and the DNS/RDAP/TLS/ASN lookups run concurrently (< 20 s budget, CLAUDE.md §5)."""
-    got, e = await asyncio.gather(
-        fetch(domain, timeout_s=SETTINGS.confirm_timeout_s, user_agent=SETTINGS.user_agent, limiter=limiter,
+    # one per-host rate-limit slot covers both fetches (main + cloaking variant); a limited host gets no request at all
+    host = urlsplit(f"https://{domain}/").hostname or domain
+    if limiter is not None and not await limiter(host):
+        return ConfirmResult("candidate", 0.0, [Signal("rate_limited", "weak",
+                             f"per-host rate limit on {host}; not fetched, retry later")], 0), None, \
+            await enrich(domain, None)
+    got, e, variant = await asyncio.gather(
+        fetch(domain, timeout_s=SETTINGS.confirm_timeout_s, user_agent=SETTINGS.user_agent,
               use_playwright=use_playwright),
-        enrich(domain, None))
+        enrich(domain, None),
+        # P6: the same page as a phone browser arriving from a search result; kits that cloak serve victims only
+        fetch(domain, timeout_s=SETTINGS.confirm_timeout_s, user_agent=SETTINGS.variant_user_agent,
+              use_playwright=False, headers={"Referer": SETTINGS.variant_referer}) if variant_fetch else _none())
     if isinstance(got, RateLimited):
         return ConfirmResult("candidate", 0.0, [Signal("rate_limited", "weak",
                              f"per-host rate limit on {got.host}; not fetched, retry later")], 0), None, e
+    primary = got
+    if isinstance(got, Unreachable) and isinstance(variant, FetchedPage):
+        got = variant  # P6: hidden from the headless browser, shown to the phone visitor: assess what victims see
     if isinstance(got, Unreachable):
         return ConfirmResult("unreachable", 0.0, [Signal("not_assessable", "weak",
                              f"could not fetch: {got.reason} — still a candidate")], 0), None, e
@@ -239,9 +298,40 @@ async def confirm(domain: str, brand: Brand | None, *, known_kits: dict[str, str
     e.favicon_hash = favicon_hash(got.favicon) if got.favicon else None
     e.js_hashes = js_bundle_hashes(got.scripts)
     e.page_title = page_title(got.html)
+    if plat := platform_resource(domain, got.final_url):
+        e.platform, e.platform_resource = plat
     if got.screenshot is None:
         e.partial = True
         e.errors.setdefault("screenshot", f"fetched via {got.via}; no screenshot")
     result = analyze_page(got, domain, brand, known_kits, brand_favicons, e.registered_at,
                           issuer or e.cert_issuer, now=now, signal_strengths=signal_strengths)
+    if isinstance(variant, (FetchedPage, Unreachable)) and (diff := cloaking_diff(primary, variant)):
+        result = with_signals(result, [Signal("cloaking", "moderate",
+                                              "page changes with the visitor: " + "; ".join(
+                                                  f"{k}: {v[0]} vs {v[1]}" for k, v in diff.items()))],
+                              {"cloaking.json": json.dumps(diff, indent=1).encode()})
     return result, got, e
+
+
+async def _none() -> None:
+    return None
+
+
+def _view(p: FetchedPage | Unreachable) -> dict:
+    if isinstance(p, Unreachable):
+        return {"reachable": False}
+    return {"reachable": True, "site": _site(_host(p.final_url)), "status": p.status // 100,
+            "kit": kit_hash(p.html), "title": (page_title(p.html) or "")[:80],
+            "password_form": bool(_PASSWORD.search(p.html or ""))}
+
+
+def cloaking_diff(primary: FetchedPage | Unreachable, variant: FetchedPage | Unreachable) -> dict:
+    """P6: what differs between the main fetch and the phone-from-search fetch: {field: (main, variant)}.
+    Empty when the page looks the same to both visitors. The page's content (kit, title, password form) is compared only
+    when both fetches were raw HTTP: a browser-rendered DOM differs from raw HTML on every script-built page."""
+    a, b = _view(primary), _view(variant)
+    if not a["reachable"] or not b["reachable"]:
+        return {} if a["reachable"] == b["reachable"] else {"reachable": (a["reachable"], b["reachable"])}
+    keys = ["site", "status"] + (["kit", "title", "password_form"]
+                                 if primary.via == "httpx" and variant.via == "httpx" else [])
+    return {k: (a[k], b[k]) for k in keys if a[k] != b[k]}

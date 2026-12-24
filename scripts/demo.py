@@ -157,9 +157,9 @@ async def flush_backlog(r) -> dict[str, int]:
     candidates; nothing in the database changes. On one laptop the fetcher (~240/h) cannot keep up with the live feed
     (~600 candidates/h), so the backlog only grows; flushed right before presenting, the running worker keeps it under
     the "ok" line (500) for over an hour."""
-    from services.api.workers.enrich_worker import QUEUE, RETRY_ZSET
-    out = {"queued": await r.llen(QUEUE), "scheduled_rechecks": await r.zcard(RETRY_ZSET)}
-    await r.delete(QUEUE, RETRY_ZSET)
+    from services.api.workers.enrich_worker import QUEUE, QUEUE_HI, RETRY_ZSET
+    out = {"queued": await r.llen(QUEUE) + await r.llen(QUEUE_HI), "scheduled_rechecks": await r.zcard(RETRY_ZSET)}
+    await r.delete(QUEUE, QUEUE_HI, RETRY_ZSET)
     return out
 
 

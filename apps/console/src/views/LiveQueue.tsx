@@ -28,6 +28,7 @@ export function sourceLabel(s: string): string {
 const SHORT: Record<string, string> = {
   brand_token_exact: "brand", lookalike: "lookalike", homoglyph_hit: "homoglyph", tld_risk: "tld risk", keyword_count: "keywords",
   shape: "shape", skeleton_exact: "skeleton", allowlisted: "allowlisted", public_suffix: "public suffix",
+  multi_brand_cert: "multi-brand cert",
 };
 export function signalNames(reasons: TriageReasons | null | undefined): string {
   const rs = (reasons?.reasons ?? []).filter((x) => Number(x.contribution) > 0).sort((a, b) => Number(b.contribution) - Number(a.contribution));

@@ -7,13 +7,27 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from starlette.concurrency import run_in_threadpool
 
 from services.api import cursor
-from services.api.deps import Scope, get_redis, get_scope
+from services.api.deps import Scope, get_evidence_dir, get_redis, get_scope
 from services.api.platform import brand_sectors
 from services.api.repos import audit as repo_audit
 from services.api.repos import domains as repo_domains
-from services.api.models import (CandidateCounts, CandidateItem, ConfirmationOut, DomainDetail, DomainStatus, EnrichmentOut, Page,
-                                 SignalOut, TriageOut)
+from services.api.models import (CandidateCounts, CandidateItem, ConfirmationOut, DomainDetail, DomainStatus, EnrichmentOut,
+                                 FirstSightingOut, Page, PlatformOut, SignalOut, TriageOut)
 from services.config import SETTINGS
+from services.enrich.platform import abuse_route, platform_resource
+
+
+def first_sighting(evidence_dir, org_id: int, domain_id: int) -> FirstSightingOut | None:
+    """P5: the signed first-look snapshot the enrich worker wrote (services.api.pipeline.first_sighting), if any."""
+    import json
+    from pathlib import Path
+    f = Path(evidence_dir) / "first_sighting" / str(org_id) / f"{domain_id}.bundle.json"
+    try:
+        m = json.loads(f.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return FirstSightingOut(root=m["root"], collected_at=m.get("collected_at"), partial=bool(m.get("partial")),
+                            artifacts=sorted(a["name"] for a in m.get("artifacts", [])))
 
 router = APIRouter()
 
@@ -39,7 +53,7 @@ def candidate_counts(brand: str | None = Query(None, max_length=120), s: Scope =
 
 
 @router.get("/domains/{domain_id}", response_model=DomainDetail)
-def domain_detail(domain_id: int, s: Scope = Depends(get_scope)):
+def domain_detail(domain_id: int, s: Scope = Depends(get_scope), evidence_dir=Depends(get_evidence_dir)):
     r = repo_domains.detail(s, domain_id)
     if r is None:
         raise HTTPException(404, f"domain {domain_id} not found")
@@ -64,7 +78,10 @@ def domain_detail(domain_id: int, s: Scope = Depends(get_scope)):
                         first_seen=r["first_seen"], last_seen=r["last_seen"], triage=triage,
                         confirmation=confirmation, enrichment=enrichment, campaign_id=r["campaign_id_s"],
                         evidence_bundle_id=r["bundle_id"], case_token_id=r["case_token_id"],
-                        case_token_tx=r["case_token_tx"])
+                        case_token_tx=r["case_token_tx"],
+                        platform=PlatformOut(platform=plat[0], resource_id=plat[1], abuse_route=abuse_route(plat[0]))
+                        if (plat := platform_resource(r["name"])) else None,
+                        first_sighting=first_sighting(evidence_dir, s.org_id, r["id"]))
 
 
 @router.post("/domains/{domain_id}/confirm", status_code=202)

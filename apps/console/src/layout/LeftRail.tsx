@@ -12,6 +12,7 @@ export const NAV = [
   { to: "/scalability", label: "Scalability", tkey: "nav.scalability" },
   { to: "/queue", label: "Live queue", tkey: "nav.queue" },
   { to: "/campaigns", label: "Campaigns", tkey: "nav.campaigns" },
+  { to: "/monitor", label: "Site monitor", tkey: "nav.monitor" },
   { to: "/evidence", label: "Evidence", tkey: "nav.evidence" },
   { to: "/email", label: "Email analyzer", tkey: "nav.email" },
   { to: "/ledger", label: "Ledger", tkey: "nav.ledger" },

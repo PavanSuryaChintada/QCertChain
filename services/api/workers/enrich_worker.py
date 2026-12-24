@@ -19,7 +19,7 @@ import sqlalchemy as sa
 
 from services.api import repo
 from services.api.db import bind_org, engine
-from services.api.pipeline import persist_result
+from services.api.pipeline import first_sighting, persist_result
 from services.config import SETTINGS
 from functools import lru_cache
 
@@ -31,6 +31,10 @@ from services.ml.brand_refs import load_brand_favicons
 from services.ingest.triage import _brands, warm
 
 QUEUE, RETRY_ZSET = "enrich:queue", "enrich:retry"
+QUEUE_HI = "enrich:queue:hi"  # P5: high-score brand candidates (triage_worker.ENRICH_HI), always popped first
+FIRST_SEEN_KEY = "enrich:first_seen:"  # P5: one first-sighting evidence snapshot per domain
+FIRST_SEEN_TTL_S = 30 * 86400          # the marker only; the snapshot on disk is kept
+CANDIDATE_RECHECKS = 2                 # P5: undecided candidates are re-fetched at +5 min and +30 min
 MISSING_ATTEMPTS_KEY = "enrich:missing_attempts"
 MISSING_ROW_ATTEMPTS = 5  # producers may push the id before their transaction commits
 MISSING_ROW_DELAY_S = 3
@@ -94,10 +98,20 @@ async def handle_one(domain_id: int, *, conn: sa.Connection, redis, evidence_dir
     result = with_signals(result, *deception.signals_for(conn, domain_id, row.name, e.ip_addresses, e.dom_hash))
     persist_result(conn, domain_id, row.name, result, page, e, evidence_dir=evidence_dir,
                    signing_key_hex=signing_key_hex, source=row.source)
-    if result.verdict == "unreachable":
+    # a page that loaded, once: a certificate usually comes before the kit, and a DNS-only first look would use it up
+    if result.verdict != "confirmed" and page is not None \
+            and await redis.set(FIRST_SEEN_KEY + key, "1", nx=True, ex=FIRST_SEEN_TTL_S):
+        root = first_sighting(conn, domain_id, result, page, e, evidence_dir=evidence_dir,
+                              signing_key_hex=signing_key_hex, source=row.source)
+        repo.log(conn, "enrich", f"{row.name}: first-sighting evidence saved, root {root[:12]}",
+                 context={"domain_id": domain_id, "first_sighting_root": root})
+    # kits are often deployed after the certificate: an undecided candidate is re-checked too, but only a couple of
+    # times (the fetcher is the bottleneck) and NOT forced, so a domain an analyst dismissed meanwhile stays dismissed
+    if result.verdict in ("unreachable", "candidate"):
         n = await redis.hincrby(RECHECK_KEY, key, 1)
-        if n <= len(RECHECK_DELAYS_S):
-            await redis.zadd(RETRY_ZSET, {item(domain_id, org_id, force=True): time.time() + RECHECK_DELAYS_S[n - 1]})
+        undecided = result.verdict == "candidate"
+        if n <= (CANDIDATE_RECHECKS if undecided else len(RECHECK_DELAYS_S)):
+            await redis.zadd(RETRY_ZSET, {item(domain_id, org_id, force=not undecided): time.time() + RECHECK_DELAYS_S[n - 1]})
         else:
             await redis.hdel(RECHECK_KEY, key)
     else:
@@ -116,8 +130,9 @@ async def _promote_retries(r) -> None:
 
 async def pop_next(r, timeout: int = 5) -> str | None:
     """Newest first (owner decision 2026-10-09): producers push onto the front, so popping the front checks the
-    freshest candidates while the backlog waits. Oldest-first left every new row unchecked on one laptop."""
-    got = await r.blpop(QUEUE, timeout=timeout)
+    freshest candidates while the backlog waits. Oldest-first left every new row unchecked on one laptop.
+    P5: BLPOP takes the first non-empty key, so high-score brand candidates always go before the rest."""
+    got = await r.blpop([QUEUE_HI, QUEUE], timeout=timeout)
     return got[1] if got else None
 
 

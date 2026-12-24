@@ -164,6 +164,11 @@ create table if not exists infra_nodes (
   unique (kind, value)
 );
 create index if not exists infra_kind_idx on infra_nodes (kind, domain_count desc);
+-- P2/P3 node kinds: a platform resource (project / bucket), one certificate, a credential-drop destination, a name pattern
+alter table infra_nodes drop constraint if exists infra_nodes_kind_check;
+alter table infra_nodes add constraint infra_nodes_kind_check check (kind in
+  ('ip','asn','nameserver','cert_issuer','kit_hash','favicon_hash','registrar',
+   'platform_resource','cert','drop','name_pattern'));
 
 create table if not exists graph_edges (
   id        bigserial primary key,
@@ -232,6 +237,10 @@ create table if not exists plan_targets (
   takedown_route text check (takedown_route in ('hosting','dns','registrar'))
                               -- takedown targets are ip/nameserver/registrar only (spec D9)
 );
+-- P2: a platform resource is taken down through the platform's abuse process
+alter table plan_targets drop constraint if exists plan_targets_takedown_route_check;
+alter table plan_targets add constraint plan_targets_takedown_route_check
+  check (takedown_route in ('hosting','dns','registrar','platform'));
 create index if not exists targets_plan_idx on plan_targets (plan_id, rank);
 
 -- benchmark rows: report every backend, INCLUDING where quantum loses
@@ -653,6 +662,33 @@ create or replace function purge_decoy_events(keep_days int default 30) returns 
   select count(*)::int from gone
 $$;
 
+-- P4: page-baseline monitor for the protected companies' OWN sites (hacked legitimate pages). Alerts are for human
+-- review only: nothing here is a verdict, and an alert names a page (URL path), never the whole domain.
+create table if not exists page_baselines (
+  id          bigserial primary key,
+  org_id      bigint not null default current_org() references organisations(id),
+  url         text not null,
+  dom_hash    text,
+  forms       jsonb not null default '[]',
+  checked_at  timestamptz not null default now(),
+  unique (org_id, url)
+);
+create table if not exists monitor_alerts (
+  id          bigserial primary key,
+  org_id      bigint not null default current_org() references organisations(id),
+  brand       text,
+  url         text not null,
+  kind        text not null check (kind in ('new_login_form','form_action_foreign','new_cert_name')),
+  fingerprint text not null,                     -- dedupe key: the form action, or the certificate name
+  detail      jsonb,
+  status      text not null default 'needs_review' check (status in ('needs_review','dismissed','escalated')),
+  created_at  timestamptz not null default now(),
+  unique (org_id, url, kind, fingerprint)
+);
+create index if not exists monitor_alerts_open_idx on monitor_alerts (org_id, status, created_at desc);
+-- P8: scanner and crawler traffic is tagged at ingest and never counts as attacker evidence
+alter table decoy_events add column if not exists scanner boolean not null default false;
+
 -- ===============================================================
 -- SUPABASE  ·  every public table is exposed through PostgREST to anyone
 -- holding the publishable key. RLS on with ZERO policies => the anon and
@@ -686,7 +722,7 @@ begin
   foreach t in array array['domain_verdicts','campaign_snapshots','enrichment','infra_nodes','graph_edges','campaigns','interdiction_plans',
                            'plan_targets','benchmarks','evidence_bundles','evidence_artifacts','abuse_reports',
                            'email_analyses','known_kits','ledger_events','anchor_queue','decoy_events',
-                           'honeytokens'] loop
+                           'honeytokens','page_baselines','monitor_alerts'] loop
     execute format('drop policy if exists org_isolation on %I', t);
     execute format('create policy org_isolation on %I for all to qcc_app
                     using (org_id = current_org()) with check (org_id = current_org())', t);

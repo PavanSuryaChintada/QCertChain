@@ -17,11 +17,13 @@ import sqlalchemy as sa
 
 from interdict.types import Problem
 
-TAKEDOWN_ROUTE = {"ip": "hosting", "nameserver": "dns", "registrar": "registrar"}  # spec D9
+TAKEDOWN_ROUTE = {"ip": "hosting", "nameserver": "dns", "registrar": "registrar",  # spec D9
+                  "platform_resource": "platform"}  # P2: the attacker's own project on a hosting platform
 SWEEP_KS = range(1, 16)  # the budget slider: k = 1..15, far enough to reach full reachable coverage
 
 
 def build_snapshot(c: sa.Connection, campaign_id: str) -> dict:
+    from services.graph.build import is_shared_dns  # here, not at the top: build imports this module
     rows = c.execute(sa.text("""
         select d.id as did, d.name, d.status, d.weight, n.id as nid, n.kind, n.value, n.domain_count, e.weight as ew
         from org_domains d
@@ -40,7 +42,8 @@ def build_snapshot(c: sa.Connection, campaign_id: str) -> dict:
         weights[str(r["did"])] = float(r["weight"] or 1.0)
         if r["nid"] is None:
             continue
-        targetable = r["kind"] in TAKEDOWN_ROUTE
+        # P1: a managed-DNS nameserver recorded before shared infrastructure was excluded is never a takedown target
+        targetable = r["kind"] in TAKEDOWN_ROUTE and not (r["kind"] == "nameserver" and is_shared_dns(r["value"]))
         nodes.setdefault(r["nid"], [r["nid"], r["kind"], r["value"], r["domain_count"], targetable])
         edges.append([r["did"], r["nid"], round(float(r["ew"]), 2)])
         if targetable:

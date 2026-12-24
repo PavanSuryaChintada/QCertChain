@@ -23,7 +23,7 @@ def store_canary(c: sa.Connection, ev: DecoyEvent) -> str:
 
 
 EVENT_COLS = """id, source, kind, occurred_at, host(source_ip) as source_ip, user_agent, method, path, headers,
-                body_sha256, token_id, detail - 'presented' as detail"""  # presented: a token's own hash
+                body_sha256, token_id, detail - 'presented' as detail, scanner"""  # presented: a token's own hash
 
 
 def events(s: Scope, *, ip: str | None, path: str | None, since, domain_id: int | None, limit: int,

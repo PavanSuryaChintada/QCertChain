@@ -15,7 +15,9 @@ from functools import lru_cache
 from typing import Literal
 
 from services.config import SETTINGS
+from services.enrich.platform import platform_resource
 from services.ingest.brands import BrandIndex, load_allowlist, load_brands
+from services.ingest.homoglyph import skeleton
 from services.ml.features import Features, extract
 
 W_BRAND, W_LOOKALIKE, W_HOMOGLYPH, W_TLD, W_KEYWORD, W_SHAPE = 0.35, 0.30, 0.30, 0.15, 0.15, 0.10
@@ -82,6 +84,19 @@ def score_rules(f: Features) -> list[Reason]:
     return reasons
 
 
+BRAND_REASONS = frozenset({"brand_token_exact", "skeleton_exact", "lookalike", "homoglyph_hit"})
+W_MULTI_BRAND_CERT = 0.15  # P3: a proxy kit's certificate lists several brand-like names
+
+
+def _rescore(t: TriageResult, extra: Reason) -> TriageResult:
+    reasons = [r for r in t.reasons if r.feature != "cap"] + [extra]
+    total = sum(r.contribution for r in reasons)
+    if total > 1.0:
+        reasons.append(Reason("cap", 1.0, 1.0 - total))
+    score = round(sum(r.contribution for r in reasons), 6)
+    return TriageResult(score, score >= SETTINGS.triage_threshold, t.etld1, t.brand, reasons, t.provenance, t.threshold)
+
+
 def triage(name: str, issuer: str | None = None, san_count: int = 1) -> TriageResult:
     idx = _brands()
     f = extract(name, issuer, san_count, idx)
@@ -90,6 +105,23 @@ def triage(name: str, issuer: str | None = None, san_count: int = 1) -> TriageRe
     if f.etld1 in _allow() or f.tld in idx.legit_tlds:  # brand-owned TLDs (.sbi, .jio, .amazon)
         return TriageResult(0.0, False, f.etld1, None, [Reason("allowlisted", f.etld1, 0.0)])
     reasons = score_rules(f)
+    if any(r.feature in BRAND_REASONS for r in reasons):
+        # P7: look-alike characters (Unicode, or ASCII like sb1 -> sbi); the raw name stays in `name`, the folded form here
+        if not name.isascii() or any(r.feature == "skeleton_exact" for r in reasons):
+            reasons.append(Reason("normalized", skeleton(name), 0.0))
+        if plat := platform_resource(name):
+            reasons.append(Reason("platform_hosted", ":".join(plat), 0.0))  # P2: target the resource, not the host
     score = round(sum(r.contribution for r in reasons), 6)
     return TriageResult(score, score >= SETTINGS.triage_threshold, f.etld1,
                         f.brand.name if f.brand else None, reasons)
+
+
+def cert_triage(names: list[str], issuer: str | None = None, san_count: int = 1) -> list[TriageResult]:
+    """Triage every name on one certificate. When two or more different registrable domains on it look like brands,
+    each of those names gains W_MULTI_BRAND_CERT (P3: reverse-proxy kits put many brand-like names on one cert)."""
+    out = [triage(n, issuer=issuer, san_count=san_count) for n in names]
+    branded = {t.etld1 for t in out if any(r.feature in BRAND_REASONS for r in t.reasons)}
+    if len(branded) < 2:
+        return out
+    return [_rescore(t, Reason("multi_brand_cert", len(branded), W_MULTI_BRAND_CERT)) if t.etld1 in branded else t
+            for t in out]

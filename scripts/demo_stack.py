@@ -30,13 +30,15 @@ WORKERS = {
     "tunnel": ([PY, "-m", "scripts.tunnel"], "scripts.tunnel"),
     # decoy logs (written by the isolated decoy containers) -> decoy_events -> the confirmation gate
     "decoy_ingest": ([PY, "-m", "services.decoy.ingest"], "services.decoy.ingest"),
+    # P4: re-checks the protected companies' own pages; alerts wait for human review
+    "monitor": ([PY, "-m", "services.monitor.worker"], "services.monitor.worker"),
 }
 API = ([PY, "-m", "uvicorn", "services.api.main:app", "--host", "127.0.0.1", "--port", "8000"],
        "services.api.main:app")
 CONSOLE = ([PY, "-m", "scripts.e2e_stack", "--serve", str(ROOT / "apps/console/dist"), "5180"], "dist 5180")
 HARDHAT = str(ROOT / "contracts/node_modules/hardhat/internal/cli/cli.js")
 CHAIN_CMD = (["node", HARDHAT, "node", "--hostname", "127.0.0.1", "--port", "8545"], "--port 8545")
-ORDER = ("api", "console", "ingest", "triage", "enrich", "anchor", "tunnel", "decoy_ingest")
+ORDER = ("api", "console", "ingest", "triage", "enrich", "anchor", "tunnel", "decoy_ingest", "monitor")
 DECOY_COMPOSE = ["docker", "compose", "-f", str(ROOT / "deploy/decoy/docker-compose.yml")]
 SUPERVISOR = ([PY, "-m", "scripts.demo", "watch"], "scripts.demo watch")
 

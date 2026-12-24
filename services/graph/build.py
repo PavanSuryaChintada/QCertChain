@@ -2,26 +2,36 @@
 from __future__ import annotations
 
 import hashlib
+import re
 import uuid
 from collections import Counter
+from datetime import datetime
 
 import sqlalchemy as sa
 
 from evidence.merkle import leaf_hash, merkle_root
 from services.config import SETTINGS
 from services.enrich.enrichers import Enrichment
+from services.ingest.brands import etld1
+from services.ingest.homoglyph import skeleton
 from services.graph.cluster import cluster
 from services.graph.snapshot import TAKEDOWN_ROUTE, build_snapshot
 
 # How strongly a shared attribute implies the same operator (TRD §4; registrar: spec D9).
 EDGE_WEIGHTS = {"kit_hash": 1.0, "favicon_hash": 0.85, "ip": 0.80, "nameserver": 0.60, "asn": 0.35,
-                "cert_issuer": 0.15, "registrar": 0.15}
+                "cert_issuer": 0.15, "registrar": 0.15,
+                # P2/P3: a platform resource, one certificate over several names, and one credential-drop destination
+                # each belong to a single operator; a name pattern + issuer + issuance hour is circumstantial (medium)
+                "platform_resource": 1.0, "cert": 1.0, "drop": 1.0, "name_pattern": 0.45}
 # Takedown targets are ip / nameserver / registrar only (spec D9): TAKEDOWN_ROUTE, from services.graph.snapshot.
 
 # Shared infrastructure (review I6): millions of unrelated sites sit behind these. Sharing one says nothing
 # about the operator, so it never becomes an edge — otherwise every Cloudflare-fronted kit is one "campaign".
 # CDN / large-cloud ASNs: Cloudflare, Amazon, Amazon (AS14618), Google, Fastly, Akamai x2, Microsoft.
-SHARED_ASNS = frozenset({13335, 16509, 14618, 15169, 54113, 20940, 16625, 8075})
+SHARED_ASNS = frozenset({13335, 16509, 14618, 15169, 54113, 20940, 16625, 8075,
+                         # shared hosting and big clouds (P1): one IP serves many unrelated customers
+                         26496, 47583, 46606, 22612, 16276, 24940, 14061, 63949, 20473, 396982, 31898, 45102,
+                         8068, 8069})
 # Managed-DNS providers, matched on the nameserver's registrable domain (or a suffix of it).
 SHARED_DNS_SUFFIXES = ("cloudflare.com", "awsdns-", "domaincontrol.com", "registrar-servers.com",
                        "googledomains.com", "google.com", "nsone.net", "azure-dns.com", "azure-dns.net",
@@ -44,11 +54,42 @@ def edges_for(e: Enrichment) -> list[tuple[str, str, float]]:
             if not is_shared_dns(ns)]
     if e.asn is not None and not shared_net:
         out.append(("asn", str(e.asn), EDGE_WEIGHTS["asn"]))
-    for kind, val in (("cert_issuer", e.cert_issuer), ("registrar", e.registrar), ("kit_hash", e.dom_hash),
-                      ("favicon_hash", e.favicon_hash)):
+    if e.platform and e.platform_resource:  # P2: the attacker owns the project/bucket, not the platform's host
+        out.append(("platform_resource", f"{e.platform}:{e.platform_resource}", EDGE_WEIGHTS["platform_resource"]))
+    # a platform host's registrar is the platform's: a registrar takedown would hit every site on it
+    for kind, val in (("cert_issuer", e.cert_issuer), ("registrar", None if e.platform else e.registrar),
+                      ("kit_hash", e.dom_hash), ("favicon_hash", e.favicon_hash)):
         if val:
             out.append((kind, val, EDGE_WEIGHTS[kind]))
     return out
+
+
+def name_template(name: str, tokens: tuple[str, ...] = ()) -> str:
+    """P3: the shape a kit operator reuses across names: first label of the eTLD+1, confusables folded, the brand
+    token replaced by {b}, digit runs by #. 'sbi-kyc-2291.top' -> '{b}-kyc-#'."""
+    label = skeleton(re.sub(r"\d+", "#", etld1(name).split(".")[0]))  # digits first: skeleton folds 1 -> i
+    for t in sorted({skeleton(t) for t in tokens}, key=len, reverse=True):
+        label = label.replace(t, "{b}")
+    return label
+
+
+def cert_edges(fingerprint: str | None, name: str, issuer: str | None, not_before: datetime | None,
+               tokens: tuple[str, ...] = ()) -> list[tuple[str, str, float]]:
+    """P3 sibling certificates: the same certificate (one operator asked for every name on it), and the same name
+    pattern from the same issuer in the same issuance hour (circumstantial: medium weight)."""
+    out = [("cert", fingerprint, EDGE_WEIGHTS["cert"])] if fingerprint else []
+    if issuer and not_before:
+        out.append(("name_pattern", f"{name_template(name, tokens)}|{issuer}|{not_before:%Y-%m-%dT%H}",
+                    EDGE_WEIGHTS["name_pattern"]))
+    return out
+
+
+def drop_edges(signals) -> list[tuple[str, str, float]]:
+    """P3: the credential-drop destination is the campaign's main key (Signal.drop, services.enrich.confirm.drop_key)."""
+    # strong signals only: a moderate one (e.g. the JS-POST heuristic) has known false positives, and an edge of weight
+    # 1.0 from it would merge unrelated sites
+    return sorted({("drop", s.drop, EDGE_WEIGHTS["drop"]) for s in signals
+                   if getattr(s, "drop", None) and s.strength == "strong"})
 
 
 def ioc_root(iocs: list[str]) -> str:

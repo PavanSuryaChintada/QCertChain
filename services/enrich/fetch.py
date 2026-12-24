@@ -139,18 +139,23 @@ async def _get_small(client: httpx.AsyncClient, url: str, cap: int, resolve: Res
 
 async def fetch_httpx(domain: str, *, timeout_s: float, user_agent: str,
                       transport: httpx.AsyncBaseTransport | None = None,
-                      resolve: Resolver | None = None) -> FetchedPage | Unreachable:
+                      resolve: Resolver | None = None, path: str = "/",
+                      headers: dict[str, str] | None = None) -> FetchedPage | Unreachable:
+    """`path`: the page to fetch on `domain` (the P4 monitor watches login pages). `headers`: extra request headers
+    (the P6 cloaking variant sends a referrer)."""
     resolve = resolve or resolve_host
     try:
-        return await asyncio.wait_for(_fetch_httpx(domain, timeout_s, user_agent, transport, resolve),
+        return await asyncio.wait_for(_fetch_httpx(domain, timeout_s, user_agent, transport, resolve, path, headers),
                                       timeout=timeout_s * 2)  # overall deadline: httpx timeouts are per read
     except asyncio.TimeoutError:
         return Unreachable(f"no complete response within {timeout_s * 2:.0f} s")
 
 
-async def _fetch_httpx(domain, timeout_s, user_agent, transport, resolve) -> FetchedPage | Unreachable:
-    start = f"https://{domain}/"
-    async with httpx.AsyncClient(timeout=timeout_s, headers={"User-Agent": user_agent}, transport=transport,
+async def _fetch_httpx(domain, timeout_s, user_agent, transport, resolve, path="/", headers=None
+                       ) -> FetchedPage | Unreachable:
+    start = f"https://{domain}{path if path.startswith('/') else '/' + path}"
+    async with httpx.AsyncClient(timeout=timeout_s, headers={"User-Agent": user_agent, **(headers or {})},
+                                 transport=transport,
                                  follow_redirects=False, verify=False) as client:
         # verify=False: the point is to observe phishing pages, whose TLS may be broken. Nothing is sent.
         url, chain = start, []
@@ -304,7 +309,8 @@ async def fetch_playwright(domain: str, *, timeout_s: float, user_agent: str,
 
 async def fetch(domain: str, *, timeout_s: float, user_agent: str, limiter: Limiter | None = None,
                 use_playwright: bool = True, transport: httpx.AsyncBaseTransport | None = None,
-                resolve: Resolver | None = None) -> FetchedPage | Unreachable | RateLimited:
+                resolve: Resolver | None = None, headers: dict[str, str] | None = None
+                ) -> FetchedPage | Unreachable | RateLimited:
     host = urlsplit(f"https://{domain}/").hostname or domain
     if limiter is not None and not await limiter(host):
         return RateLimited(host)
@@ -315,4 +321,5 @@ async def fetch(domain: str, *, timeout_s: float, user_agent: str, limiter: Limi
             return await fetch_playwright(domain, timeout_s=timeout_s, user_agent=user_agent, resolve=resolve)
         except Exception:  # Playwright itself missing or crashed: httpx path, bundle marked partial
             pass
-    return await fetch_httpx(domain, timeout_s=timeout_s, user_agent=user_agent, transport=transport, resolve=resolve)
+    return await fetch_httpx(domain, timeout_s=timeout_s, user_agent=user_agent, transport=transport, resolve=resolve,
+                             headers=headers)

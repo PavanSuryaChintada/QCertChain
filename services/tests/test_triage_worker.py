@@ -28,7 +28,7 @@ async def test_batch_stores_only_candidates_and_queues_new_ones(db):
     from services.api.workers.triage_worker import publish
     await publish(r, batch)
     assert db.execute(sa.text("select count(*) from domains")).scalar() == 1
-    assert await r.llen("enrich:queue") == 1
+    assert (await r.llen("enrich:queue") + await r.llen("enrich:queue:hi")) == 1
     msgs = []
     while (m := await pubsub.get_message(timeout=0.2)) is not None:
         if m["type"] == "message":
@@ -57,9 +57,9 @@ async def test_enrich_ids_are_published_only_after_commit(db):
     from services.api.workers.triage_worker import publish
     r = fr.FakeRedis(decode_responses=True)
     pending = await process_batch([entry("fpC", ["icici-netbanking-login.xyz"])], redis=r, conn=db)
-    assert await r.llen("enrich:queue") == 0  # nothing visible to workers before the caller commits
+    assert (await r.llen("enrich:queue") + await r.llen("enrich:queue:hi")) == 0  # nothing visible to workers before the caller commits
     await publish(r, pending)
-    assert await r.llen("enrich:queue") == 1
+    assert (await r.llen("enrich:queue") + await r.llen("enrich:queue:hi")) == 1
 
 
 
@@ -96,6 +96,6 @@ async def test_a_new_candidate_is_confirmed_for_the_organisation_of_its_brands_s
     await tw.publish(r, b)
     ids = {n: db.execute(sa.text("select id from domains where name = :n"), {"n": n}).scalar()
            for n in ("amazon-login-verify.top", "sbi-verify-kyc.top", "myjio-kyc-update.top")}
-    queued = set(await r.lrange("enrich:queue", 0, -1))
+    queued = set(await r.lrange("enrich:queue", 0, -1) + await r.lrange("enrich:queue:hi", 0, -1))
     assert queued == {f"{shop}:{ids['amazon-login-verify.top']}", f"1:{ids['sbi-verify-kyc.top']}",
                       str(ids["myjio-kyc-update.top"])}

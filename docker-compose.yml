@@ -67,6 +67,11 @@ services:
     command: python -m services.api.workers.enrich_worker
     shm_size: 1gb   # Chromium crashes on the default 64 MB
 
+  monitor:
+    <<: *app
+    command: python -m services.monitor.worker
+    # P4: the protected companies' own pages, re-checked every MONITOR_INTERVAL_S; alerts are for human review
+
   anchor:
     <<: *app
     command: python -m services.api.workers.anchor_worker

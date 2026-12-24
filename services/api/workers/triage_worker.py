@@ -21,9 +21,12 @@ from services.api import repo
 from services.api.db import engine
 from services.config import SETTINGS
 from services.ingest.certparse import CertRecord
-from services.ingest.triage import triage, warm
+from services.ingest.triage import _brands, cert_triage, warm
+from services.monitor.store import insert_alerts
 
 STREAM, GROUP, ENRICH_QUEUE = "certs:raw", "triage", "enrich:queue"
+# P5: brand candidates with a high score are fetched first (enrich worker BLPOPs this key before ENRICH_QUEUE)
+ENRICH_HI, HI_SCORE = "enrich:queue:hi", 0.65
 LIVE_CHANNEL = "certs:live"
 DEAD_LETTER = "certs:dead"
 BATCH = 500
@@ -73,6 +76,8 @@ class Batch:
     feed: list[str] = field(default_factory=list)
     new_ids: list[int] = field(default_factory=list)
     queue: list[str] = field(default_factory=list)  # enrich queue items: "<org_id>:<domain_id>" or "<domain_id>"
+    hi: list[str] = field(default_factory=list)     # P5: the same, fetched first
+    protected: list[tuple[str, str]] = field(default_factory=list)  # P4: (name, eTLD+1) under a protected domain
     dead: list[str] = field(default_factory=list)
     recent: deque = field(default_factory=lambda: deque(maxlen=RECENT_N))
     recent_candidates: deque = field(default_factory=lambda: deque(maxlen=RECENT_CANDIDATES_N))
@@ -98,9 +103,10 @@ async def process_batch(raw_certs: list[str], *, redis, conn: sa.Connection) -> 
             continue
         stats["certs"] += 1
         cert_id = None
-        for name in rec.names:
+        for name, t in zip(rec.names, cert_triage(rec.names, issuer=rec.issuer, san_count=rec.san_count)):
             stats["names"] += 1
-            t = triage(name, issuer=rec.issuer, san_count=rec.san_count)
+            if t.reasons and t.reasons[0].feature == "allowlisted" and t.etld1 in _brands().legit_etld1s:
+                b.protected.append((name, t.etld1))  # P4: a new name under a protected company domain
             domain_id = None
             if t.is_candidate:
                 stats["candidates"] += 1
@@ -112,10 +118,19 @@ async def process_batch(raw_certs: list[str], *, redis, conn: sa.Connection) -> 
                 if created:
                     stats["new_candidates"] += 1
                     b.new_ids.append(domain_id)
-                    b.queue.append(queue_item(conn, domain_id, t.brand))
+                    (b.hi if t.brand and t.score >= HI_SCORE else b.queue).append(queue_item(conn, domain_id, t.brand))
             b.add_feed({"ts": rec.seen_at.isoformat(), "name": name, "etld1": t.etld1, "score": t.score,
                         "is_candidate": t.is_candidate, "domain_id": domain_id, "issuer": rec.issuer,
                         "source": FEED_SOURCE.get(rec.source, rec.source)})
+    if b.protected:  # P4: human review only; these names are the company's own and never become candidates
+        alerts = [{"brand": _brands().by_etld1.get(e), "url": f"https://{n}/", "kind": "new_cert_name",
+                   "fingerprint": n, "detail": {"name": n, "etld1": e}} for n, e in dict.fromkeys(b.protected)
+                  if not n.startswith("*.")]  # a wildcard is not a page
+        try:
+            with conn.begin_nested():  # a monitor failure must never fail (and endlessly retry) the certificate batch
+                insert_alerts(conn, alerts)
+        except Exception as exc:  # noqa: BLE001
+            print(f"triage worker: monitor alerts skipped: {type(exc).__name__}: {exc}"[:300], flush=True)
     if stats["new_candidates"]:
         repo.log(conn, "triage", f"{stats['new_candidates']} new candidates from {stats['certs']} certificates",
                  context={"domain_ids": b.new_ids[:50]})
@@ -128,6 +143,8 @@ async def publish(redis, b: Batch) -> None:
             p.publish(LIVE_CHANNEL, f)
         for d in b.queue:
             p.lpush(ENRICH_QUEUE, d)
+        for d in b.hi:
+            p.lpush(ENRICH_HI, d)
         for raw in b.dead:
             p.lpush(DEAD_LETTER, raw[:10_000])
         for key, items, n in ((RECENT, b.recent, RECENT_N), (RECENT_CANDIDATES, b.recent_candidates, RECENT_CANDIDATES_N)):

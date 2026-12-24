@@ -30,7 +30,8 @@ def deception(events):
 
 
 def test_decoy_probe_is_registered_with_its_strengths():
-    assert DETECTORS["decoy_probe"] == {"decoy_hit_linked_infra": "strong", "decoy_hit_unlinked": "moderate"}
+    assert DETECTORS["decoy_probe"] == {"decoy_hit_linked_infra": "strong", "decoy_hit_unlinked": "moderate",
+                                        "scanner_traffic": "weak"}
 
 
 def test_a_decoy_hit_plus_a_credential_post_confirms():

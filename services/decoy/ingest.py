@@ -19,6 +19,7 @@ import sqlalchemy as sa
 
 from services.config import ROOT, SETTINGS
 from services.decoy.events import DecoyEvent, normalize_opencanary
+from services.decoy.scanners import is_scanner
 from services.honeytoken import TokenRecord, match
 
 LOGS = {"decoy.jsonl": "decoy_router", "opencanary.log": "opencanary"}
@@ -92,13 +93,13 @@ def insert_events(c: sa.Connection, events: list[DecoyEvent]) -> list[dict]:
         return []
     rows = [{"uid": e.event_uid, "src": e.source, "kind": e.kind, "at": e.occurred_at, "ip": e.source_ip,
              "ua": e.user_agent, "m": e.method, "p": e.path, "h": e.headers, "b": e.body_sha256, "t": e.token_id,
-             "d": e.detail} for e in resolve_tokens(c, events)]
+             "d": e.detail, "sc": is_scanner(e.source_ip, e.user_agent)} for e in resolve_tokens(c, events)]
     return [dict(r) for r in c.execute(sa.text("""
         insert into decoy_events (event_uid, source, kind, occurred_at, source_ip, user_agent, method, path, headers,
-                                  body_sha256, token_id, detail)
-        select x.uid, x.src, x.kind, x.at, cast(x.ip as inet), x.ua, x.m, x.p, x.h, x.b, x.t, x.d
+                                  body_sha256, token_id, detail, scanner)
+        select x.uid, x.src, x.kind, x.at, cast(x.ip as inet), x.ua, x.m, x.p, x.h, x.b, x.t, x.d, x.sc
         from jsonb_to_recordset(cast(:rows as jsonb)) as x(uid text, src text, kind text, at timestamptz, ip text,
-             ua text, m text, p text, h jsonb, b text, t text, d jsonb)
+             ua text, m text, p text, h jsonb, b text, t text, d jsonb, sc boolean)
         on conflict (org_id, event_uid) do nothing
         returning id, host(source_ip) as source_ip, token_id"""), {"rows": json.dumps(rows, default=str)}
     ).mappings().all()]

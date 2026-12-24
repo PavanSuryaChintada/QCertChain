@@ -16,12 +16,14 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
 from services.config import SETTINGS
+from services.decoy.scanners import is_scanner
 from services.enrich.confirm import DetectorSignal, Signal
 from services.honeytoken import TokenRecord, strength
 
 # The detector registry for the deception signals: detector -> {signal name: strongest strength it may carry}.
 DETECTORS: dict[str, dict[str, str]] = {
-    "decoy_probe": {"decoy_hit_linked_infra": "strong", "decoy_hit_unlinked": "moderate"},
+    "decoy_probe": {"decoy_hit_linked_infra": "strong", "decoy_hit_unlinked": "moderate",
+                    "scanner_traffic": "weak"},  # P8: context only, never evidence
     "honeytoken_use": {"honeytoken_presented": "strong", "canary_alert_unplaced": "weak"},
 }
 _RANK = {"weak": 0, "moderate": 1, "strong": 2}
@@ -133,6 +135,9 @@ def honeytoken_signals(events: list[dict], tokens: dict[str, TokenRecord], links
 def evaluate(events: list[dict], links: Links, *, window_s: int, tokens: dict[str, TokenRecord] | None = None
              ) -> tuple[list[Signal], dict[str, bytes]]:
     """All deception signals for one domain, and the evidence files behind them (only events a signal rests on)."""
+    # P8: a scanner or research crawler hitting a decoy is not the attacker; its events support no signal
+    scanners = [e for e in events if e.get("scanner") or is_scanner(e.get("source_ip"), e.get("user_agent"))]
+    events = [e for e in events if e not in scanners]
     signals, decoy_events = decoy_probe_signals(events, links, window_s)
     token_signals, token_events = honeytoken_signals(events, tokens or {}, links)
     # a canary someone else placed, fired from this domain's infrastructure: context only (weak)
@@ -151,6 +156,10 @@ def evaluate(events: list[dict], links: Links, *, window_s: int, tokens: dict[st
         arts["honeytoken_events.json"] = _dump(
             [{**e, "token": {k: v for k, v in tokens[e["token_id"]].public().items() if k != "sha256"}}
              for e in token_events])
+    if scanners:
+        signals.append(registered(DetectorSignal(
+            "scanner_traffic", "weak", f"{len(scanners)} decoy event(s) from known scanners or crawlers, excluded "
+            "from the evidence", (), detector="decoy_probe")))
     return signals + token_signals, arts
 
 
@@ -161,7 +170,7 @@ def _dump(rows: list[dict]) -> bytes:
 
 # ---- database (the connection is bound to the org whose verdict this is) -----------------------------------------
 EVENT_COLS = ("id, kind, source, occurred_at, host(source_ip) as source_ip, user_agent, method, path, headers, "
-              "body_sha256, token_id, detail")
+              "body_sha256, token_id, detail, scanner")
 MAX_EVENTS = 500
 
 

@@ -174,3 +174,34 @@ async def test_a_decoy_hit_joins_the_gate_but_never_confirms_alone(db, tmp_path,
     reasons = db.execute(sa.text("select confirm_reasons from org_domains where id=:d"), {"d": d}).scalar()
     assert verdict == expected
     assert any(s.get("detector") == "decoy_probe" for s in reasons["signals"])
+
+
+async def test_undecided_candidate_is_rechecked_twice_unforced_and_first_sighting_needs_a_page(db, tmp_path, monkeypatch):
+    """P5 (review fixes): two re-checks only, NOT forced (an analyst's dismissal stands), and the first-sighting
+    snapshot waits for a page that actually loaded."""
+    from services.enrich.fetch import FetchedPage
+    t = triage("kyc-sbi-verify2.top")
+    d, _ = repo.upsert_candidate(db, name="kyc-sbi-verify2.top", etld1=t.etld1, cert_id=None, triage=t,
+                                 source="certstream", ct_seen_at=datetime.now(timezone.utc))
+    pages = [None, FetchedPage("https://kyc-sbi-verify2.top/", "https://kyc-sbi-verify2.top/", 200, "<html></html>",
+                               {}, [], None, None)]
+
+    async def undecided(domain, brand, **kw):
+        return (ConfirmResult("candidate", 0.58, [Signal("password_field_present", "moderate", "x")], 0),
+                pages[0], Enrichment())
+
+    monkeypatch.setattr(enrich_worker, "confirm", undecided)
+    r = fr.FakeRedis(decode_responses=True)
+    key = "00" * 32
+    assert await enrich_worker.handle_one(d, conn=db, redis=r, evidence_dir=tmp_path, signing_key_hex=key) == "candidate"
+    assert await r.zscore(enrich_worker.RETRY_ZSET, str(d)) is not None          # unforced item
+    assert await r.zscore(enrich_worker.RETRY_ZSET, f"force:{d}") is None
+    assert not (tmp_path / "first_sighting").exists()                              # no page yet: nothing taken
+    pages.pop(0)
+    assert await enrich_worker.handle_one(d, conn=db, redis=r, evidence_dir=tmp_path, signing_key_hex=key) == "candidate"
+    assert list((tmp_path / "first_sighting").rglob(f"{d}.bundle.json"))
+    await r.delete(enrich_worker.RETRY_ZSET)
+    assert await enrich_worker.handle_one(d, conn=db, redis=r, evidence_dir=tmp_path, signing_key_hex=key) == "candidate"
+    assert await r.zcard(enrich_worker.RETRY_ZSET) == 0                            # third time: no more re-checks
+    db.execute(sa.text("update domain_verdicts set status = 'dismissed' where domain_id = :d"), {"d": d})
+    assert await enrich_worker.handle_one(d, conn=db, redis=r, evidence_dir=tmp_path, signing_key_hex=key) == "skipped"

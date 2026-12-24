@@ -59,6 +59,8 @@ class Enrichment:
     favicon_hash: str | None = None
     js_hashes: list[str] = field(default_factory=list)
     page_title: str | None = None
+    platform: str | None = None           # P2: e.g. "netlify" when the name is a resource on a hosting platform
+    platform_resource: str | None = None  # the attacker's own project / bucket / site id on that platform
     partial: bool = False
     errors: dict[str, str] = field(default_factory=dict)
     raw: dict = field(default_factory=dict)  # dns / rdap / asn documents for the evidence bundle

@@ -19,7 +19,9 @@ from services.config import SETTINGS
 from services.enrich.confirm import ConfirmResult
 from services.enrich.enrichers import Enrichment
 from services.enrich.fetch import FetchedPage
-from services.graph.build import edges_for, recluster
+from services.enrich.platform import abuse_route
+from services.graph.build import cert_edges, drop_edges, edges_for, recluster
+from services.ingest.triage import _brands
 
 TOOL_VERSIONS = {"qcertchain": "0.1.0", "collector": "services.api.pipeline"}
 
@@ -30,7 +32,7 @@ def _dump(v) -> bytes:
 
 # Evidence files a non-page signal may add (services/enrich/deception.py). Each is one more leaf under the same
 # Merkle rule; the existing artifacts are never replaced.
-EXTRA_ARTIFACTS = ("decoy_events.json", "honeytoken_events.json")
+EXTRA_ARTIFACTS = ("decoy_events.json", "honeytoken_events.json", "cloaking.json")
 
 
 def evidence_artifacts(page: FetchedPage | None, e: Enrichment, *, source: str,
@@ -80,8 +82,28 @@ def prepare_bundle(domain_id: int, name: str, result: ConfirmResult, page: Fetch
                                enrichment={"ip_addresses": e.ip_addresses, "asn": e.asn, "asn_name": e.asn_name,
                                            "nameservers": e.nameservers, "registrar": e.registrar,
                                            "registered_at": e.registered_at, "cert_issuer": e.cert_issuer},
-                               campaign_label=campaign_label, generated_at=datetime.now(timezone.utc))
-    return PreparedBundle(bundle_id, domain_id, campaign_id, b, partial, body, e.abuse_email)
+                               campaign_label=campaign_label, generated_at=datetime.now(timezone.utc),
+                               platform={"platform": e.platform, "resource_id": e.platform_resource,
+                                         "abuse_route": abuse_route(e.platform)} if e.platform else None)
+    recipient = f"{e.platform}: {abuse_route(e.platform)}" if e.platform else e.abuse_email
+    return PreparedBundle(bundle_id, domain_id, campaign_id, b, partial, body, recipient)
+
+
+def first_sighting(c: sa.Connection, domain_id: int, result: ConfirmResult, page: FetchedPage | None, e: Enrichment,
+                   *, evidence_dir: Path | str, signing_key_hex: str, source: str) -> str:
+    """P5: short-lived sites vanish before they are confirmed. On the first look, keep what was there (HTTP response,
+    DNS, certificate, RDAP, ASN) as a signed bundle ON DISK ONLY: no bundle row, no report, no anchor — a candidate is
+    not a verdict. Returns the Merkle root."""
+    arts, partial = evidence_artifacts(page, e, source=source, extra=result.extra_artifacts)
+    org = c.execute(sa.text("select current_setting('app.org_id', true)")).scalar() or "public"
+    b = build_bundle(Path(evidence_dir) / "first_sighting" / str(org), str(domain_id), arts, signing_key_hex,
+                     partial=partial)
+    # outside the artifact set, so it is not one of the Merkle leaves it describes
+    (Path(b.dir).parent / f"{domain_id}.bundle.json").write_bytes(_dump(
+        {"domain_id": domain_id, "root": b.root, "signature": b.signature, "collector_pk": b.collector_pk,
+         "partial": partial, "collected_at": datetime.now(timezone.utc),
+         "artifacts": [a.__dict__ for a in b.artifacts]}))
+    return b.root
 
 
 def insert_bundles(c: sa.Connection, prepared: list[PreparedBundle]) -> None:
@@ -140,7 +162,12 @@ def persist_result(c: sa.Connection, domain_id: int, name: str, result: ConfirmR
         repo.log(c, "confirm", f"{name}: {result.verdict} ({result.strong_count} strong)",
                  context={"domain_id": domain_id})
         return None
-    for kind, value, weight in edges_for(e):
+    cert = c.execute(sa.text("""select k.fingerprint, k.issuer, k.not_before, d.brand_matched from org_domains d
+                                left join certificates k on k.id = d.cert_id where d.id = :d"""),
+                     {"d": domain_id}).one_or_none()
+    tokens = next((b.tokens for b in _brands().brands if cert and b.name == cert.brand_matched), ())
+    sibling = cert_edges(cert.fingerprint, name, cert.issuer, cert.not_before, tokens) if cert else []
+    for kind, value, weight in [*edges_for(e), *sibling, *drop_edges(result.signals)]:
         repo.add_edge(c, domain_id, repo.upsert_node(c, kind, value), weight)
     if e.dom_hash:
         repo.add_known_kit(c, e.dom_hash, None, "confirmed")

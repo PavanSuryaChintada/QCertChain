@@ -157,6 +157,18 @@ const HELP_ENTRIES = {
     data: "An append-only log in the database.",
     notClaimed: "An entry is an operational event, not a security finding.",
   },
+  "/monitor": {
+    title: "Site monitor",
+    what: "Changes on the protected companies' own pages. A hacked legitimate page keeps the company's real certificate, so certificate monitoring cannot see it; this re-checks the pages on a schedule.",
+    read: [
+      { label: "New login form", text: "A page now has more password forms than its stored baseline." },
+      { label: "Form posts to another site", text: "A form on the company's page sends its data to a site the company does not own." },
+      { label: "New certificate name", text: "A certificate was issued for a name under the company's own domain." },
+      { label: "Review", text: "Escalate to tell the company about that one page, or dismiss. Nothing is sent from here." },
+    ],
+    data: "Each page's baseline (structure hash and where its forms post) and the alerts, in the database.",
+    notClaimed: "An alert is not a verdict and never marks the domain. It names one page, never the whole domain.",
+  },
   "/technical": {
     title: "Technical approach",
     terms: ["ct", "triage", "strongSignal", "merkleRoot", "iocRoot", "kitHash"],

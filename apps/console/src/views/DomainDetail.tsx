@@ -14,6 +14,14 @@ import { Button } from "../components/Button";
 import { ViewStateView, errorCopy } from "../components/States";
 import { useToast } from "../components/Toast";
 
+/** Names for the signals whose generated name reads badly; the rest read as written. */
+const SIGNAL_TEXT: Record<string, string> = {
+  live_relay: "Live relay of the real brand page (reverse proxy)",
+  cloaking: "Page changes with the visitor (cloaking)",
+  scanner_traffic: "Decoy hits from known scanners (excluded)",
+};
+export const signalText = (n: string) => SIGNAL_TEXT[n] ?? sentence(n);
+
 export function SignalGroups({ signals }: { signals: Signal[] }) {
   const groups = (["strong", "moderate", "weak"] as const).map((g) => ({ g, items: signals.filter((s) => s.strength === g) }));
   return (
@@ -25,8 +33,9 @@ export function SignalGroups({ signals }: { signals: Signal[] }) {
             <ul>
               {items.map((s, i) => (
                 <li key={i} style={{ padding: "4px 0", borderBottom: "1px solid var(--hairline)" }}>
-                  <span>{sentence(s.name)}</span>
+                  <span>{signalText(s.name)}</span>
                   <span className="mono t-meta" style={{ display: "block", overflowWrap: "anywhere" }}>{s.detail}</span>
+                  {s.drop && <span className="t-meta" style={{ display: "block", overflowWrap: "anywhere" }}>Credentials go to <span className="mono">{s.drop}</span></span>}
                 </li>
               ))}
             </ul>
@@ -175,6 +184,36 @@ export function DomainBody({ d }: { d: D }) {
             <div style={{ marginTop: 8 }}><SignalGroups signals={c.signals} /></div>
           </>
         ) : <p className="t-meta">Not checked yet. The page is fetched and checked once the domain reaches the confirmation queue.</p>}
+      </section>
+      {d.platform && (
+        <section>
+          <h3 className="t-section">Hosting platform</h3>
+          <p className="t-meta" style={{ marginBottom: 8 }}>This site is one resource on a shared platform. The takedown target is the resource; the platform's host and IP addresses serve unrelated customers and are not targets.</p>
+          <table className="kv">
+            <tbody>
+              <Row k="Platform">{d.platform.platform}</Row>
+              <Row k="Resource id"><span className="mono">{d.platform.resource_id}</span></Row>
+              <Row k="Report to (a person submits it)"><span className="mono" style={{ overflowWrap: "anywhere" }}>{d.platform.abuse_route}</span></Row>
+            </tbody>
+          </table>
+        </section>
+      )}
+      <section>
+        <h3 className="t-section">First-sighting evidence</h3>
+        {d.first_sighting ? (
+          <>
+            <p className="t-meta" style={{ marginBottom: 8 }}>Saved and signed on the first look, so the evidence survives if the site goes offline. Kept on disk; it is not a verdict and nothing was sent.</p>
+            <table className="kv">
+              <tbody>
+                <Row k="Collected"><span className="mono">{fmtDateTime(d.first_sighting.collected_at)}</span></Row>
+                <Row k="Merkle root"><HashDisplay value={d.first_sighting.root} label="first-sighting root" /></Row>
+                <Row k="Artifacts"><span className="mono">{d.first_sighting.artifacts.join(", ") || "–"}</span>{d.first_sighting.partial && " (partial)"}</Row>
+              </tbody>
+            </table>
+          </>
+        ) : <p className="t-meta">{d.status === "confirmed"
+            ? "Not needed: the domain was confirmed while the page was up, and its evidence bundle holds the page."
+            : "None saved yet. It is taken the first time the page loads during a confirmation attempt."}</p>}
       </section>
       <section>
         <h3 className="t-section">Enrichment</h3>

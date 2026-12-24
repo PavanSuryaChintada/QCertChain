@@ -42,8 +42,9 @@ export interface NewOrg { slug: string; name: string; category: Category; org_ke
 export interface Session { token: string; expires_at: string }
 /** Super admin sessions are keys too (`qcc_superadmin_…`): they open the platform panel, never an organisation. */
 export const isSuperadminKey = (k: string | null): boolean => !!k && k.startsWith("qcc_superadmin_");
-export type NodeKind = "ip" | "asn" | "nameserver" | "cert_issuer" | "kit_hash" | "favicon_hash" | "registrar";
-export type Route = "hosting" | "dns" | "registrar";
+export type NodeKind = "ip" | "asn" | "nameserver" | "cert_issuer" | "kit_hash" | "favicon_hash" | "registrar"
+  | "platform_resource" | "cert" | "drop" | "name_pattern";
+export type Route = "hosting" | "dns" | "registrar" | "platform";
 
 export interface Problem { type: string; title: string; status: number; detail?: string | null; instance?: string | null }
 export interface Page<T> { items: T[]; limit: number; next_cursor: string | null }
@@ -95,7 +96,8 @@ export interface CandidateItem {
   triage_reasons: TriageReasons | null;
 }
 export interface CandidateCounts { all: number; candidate: number; confirmed: number; dismissed: number; unreachable: number }
-export interface Signal { name: string; strength: "strong" | "moderate" | "weak"; detail: string; artifacts?: string[]; detector?: string | null }
+/** drop: where the credential goes (Telegram bot, host + path), the campaign key (P3). */
+export interface Signal { name: string; strength: "strong" | "moderate" | "weak"; detail: string; artifacts?: string[]; detector?: string | null; drop?: string | null }
 export interface Enrichment {
   ip_addresses: string[]; asn: number | null; asn_name: string | null; country: string | null;
   nameservers: string[]; cert_issuer: string | null; registrar: string | null; registered_at: string | null;
@@ -109,7 +111,20 @@ export interface DomainDetail {
   enrichment: Enrichment | null;
   campaign_id: string | null; evidence_bundle_id: string | null;
   case_token_id?: number | null; case_token_tx?: string | null;
+  /** P2: a resource on a hosting platform. The takedown target is the resource, never the platform host. */
+  platform?: { platform: string; resource_id: string; abuse_route: string } | null;
+  /** P5: the signed snapshot taken on the first look, kept even if the site goes offline later. */
+  first_sighting?: { root: string; collected_at: string | null; partial: boolean; artifacts: string[] } | null;
 }
+
+// ---------- site monitor (P4) ----------
+export type MonitorStatus = "needs_review" | "dismissed" | "escalated";
+export type MonitorKind = "new_login_form" | "form_action_foreign" | "new_cert_name";
+export interface MonitorAlert {
+  id: number; brand: string | null; url: string; kind: MonitorKind; detail: Record<string, unknown> | null;
+  status: MonitorStatus; created_at: string;
+}
+export type MonitorCounts = Record<MonitorStatus, number>;
 
 // ---------- campaigns / interdiction ----------
 export interface Campaign {
@@ -448,4 +463,9 @@ export const api = {
 
   ops: (p: { channel?: string; limit?: number; cursor?: string | null }, signal?: AbortSignal) =>
     get<Page<OpsItem>>(`/ops/log${qs(p)}`, signal),
+  monitorAlerts: (p: { status?: MonitorStatus; limit?: number; cursor?: string | null }, signal?: AbortSignal) =>
+    get<Page<MonitorAlert>>(`/monitor/alerts${qs(p)}`, signal),
+  monitorCounts: (signal?: AbortSignal) => get<MonitorCounts>("/monitor/alerts/counts", signal),
+  reviewAlert: (id: number, status: Exclude<MonitorStatus, "needs_review">) =>
+    post<MonitorAlert>(`/monitor/alerts/${id}/review`, { status }),
 };

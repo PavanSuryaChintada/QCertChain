@@ -49,6 +49,7 @@ class BrandIndex:
     legit_tlds: set[str] = field(default_factory=set)
     by_token: dict[str, Brand] = field(default_factory=dict)
     tokens_by_len: dict[int, list[str]] = field(default_factory=lambda: defaultdict(list))
+    by_etld1: dict[str, str] = field(default_factory=dict)  # protected company eTLD+1 -> brand name (P4)
 
 
 def load_brands(path: str | Path) -> BrandIndex:
@@ -61,6 +62,8 @@ def load_brands(path: str | Path) -> BrandIndex:
                       tuple(t.lower() for t in b.get("legit_tlds", ())))
         idx.brands.append(brand)
         idx.legit_etld1s.update(etld1(d) for d in brand.legit_domains)
+        for d in brand.legit_domains:
+            idx.by_etld1.setdefault(etld1(d), brand.name)
         idx.legit_tlds.update(brand.legit_tlds)
         for t in brand.tokens:
             if t in idx.by_token:

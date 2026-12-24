@@ -10,7 +10,12 @@ from evidence.bundle import Bundle
 
 
 def render_abuse_report(*, domain: str, recipient: str | None, bundle: Bundle, signals: list[dict],
-                        enrichment: dict, campaign_label: str | None, generated_at: datetime) -> str:
+                        enrichment: dict, campaign_label: str | None, generated_at: datetime,
+                        platform: dict | None = None) -> str:
+    """`platform` ({platform, resource_id, abuse_route}): the site is one resource on a shared hosting platform, so the
+    report targets that resource and goes to the platform's abuse process, never the platform host or its IPs."""
+    if platform:
+        recipient = f"{platform['platform']} abuse process: {platform['abuse_route']}"
     lines = [
         "## Phishing report",
         "",
@@ -19,12 +24,20 @@ def render_abuse_report(*, domain: str, recipient: str | None, bundle: Bundle, s
         f"**Campaign:** {campaign_label or 'not clustered'}",
         f"**Generated:** {generated_at.isoformat()}",
         "",
+    ]
+    if platform:
+        lines += ["### Target", "",
+                  f"- Platform: {platform['platform']}",
+                  f"- Resource id: `{platform['resource_id']}`",
+                  "- Request removal of this resource only. The platform host and its IP addresses are shared by "
+                  "unrelated customers and are not takedown targets.", ""]
+    lines += [
         "### Evidence (each signal is an observed fact)",
         "",
     ]
     for s in signals:
         lines.append(f"- **{s['strength']}** · {s['name']} — {s['detail']}")
-    lines += ["", "### Infrastructure", ""]
+    lines += ["", "### Infrastructure" + (" (context only, shared — not targets)" if platform else ""), ""]
     for k in ("ip_addresses", "asn", "asn_name", "nameservers", "registrar", "registered_at", "cert_issuer"):
         if enrichment.get(k):
             lines.append(f"- {k}: {enrichment[k]}")

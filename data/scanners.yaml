@@ -1,0 +1,30 @@
+# P8: internet-wide scanners and research crawlers. A decoy hit from these is scanner traffic, never attacker evidence.
+# Ranges: only ones the operator publishes. Extend as operators publish more; user agents catch the rest.
+cidrs:
+  # Censys (https://support.censys.io/hc/en-us/articles/360043177092)
+  - 162.142.125.0/24
+  - 167.94.138.0/24
+  - 167.94.145.0/24
+  - 167.94.146.0/24
+  - 167.248.133.0/24
+  - 199.45.154.0/24
+  - 199.45.155.0/24
+  - 206.168.34.0/24
+  - 2602:80d:1000::/44
+user_agents:
+  - censys
+  - shodan
+  - zgrab
+  - masscan
+  - nmap
+  - expanse
+  - paloaltonetworks
+  - shadowserver
+  - binaryedge
+  - internet-measurement
+  - nuclei
+  - netcraft
+  - leakix
+  - onyphe
+  - criminalip
+  - modat

@@ -16,7 +16,8 @@ import { ErrorState, ViewStateView, errorCopy } from "../components/States";
 import { Fact, PageHeader, Section } from "../components/Page";
 import { useToast } from "../components/Toast";
 
-export const ROUTE_LABEL: Record<string, string> = { hosting: "Hosting abuse", dns: "DNS abuse", registrar: "Registrar suspension" };
+export const ROUTE_LABEL: Record<string, string> = { hosting: "Hosting abuse", dns: "DNS abuse", registrar: "Registrar suspension",
+  platform: "Platform resource removal" };
 
 /** Verbatim project framing (CLAUDE.md 2.3). The only place the word appears in the UI. */
 export const QUANTUM_FRAMING =
