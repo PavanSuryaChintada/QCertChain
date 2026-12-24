@@ -29,6 +29,7 @@ from services.enrich.confirm import confirm, with_signals
 from services.ml.brand_refs import load_brand_favicons
 
 from services.ingest.triage import _brands, warm
+from services.api.workers.triage_worker import TOTALS
 
 QUEUE, RETRY_ZSET = "enrich:queue", "enrich:retry"
 QUEUE_HI = "enrich:queue:hi"  # P5: high-score brand candidates (triage_worker.ENRICH_HI), always popped first
@@ -98,6 +99,8 @@ async def handle_one(domain_id: int, *, conn: sa.Connection, redis, evidence_dir
     result = with_signals(result, *deception.signals_for(conn, domain_id, row.name, e.ip_addresses, e.dom_hash))
     persist_result(conn, domain_id, row.name, result, page, e, evidence_dir=evidence_dir,
                    signing_key_hex=signing_key_hex, source=row.source)
+    if row.status == "candidate" and result.verdict == "confirmed":  # a transition, so re-checks never count twice
+        await redis.hincrby(TOTALS, "confirmed", 1)
     # a page that loaded, once: a certificate usually comes before the kit, and a DNS-only first look would use it up
     if result.verdict != "confirmed" and page is not None \
             and await redis.set(FIRST_SEEN_KEY + key, "1", nx=True, ex=FIRST_SEEN_TTL_S):

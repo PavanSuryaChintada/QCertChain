@@ -86,3 +86,12 @@ def test_the_public_feed_needs_no_key(monkeypatch):
         main.app.dependency_overrides.pop(deps.get_conn, None)
     assert r.status_code == 200
     assert r.json()["recent"] == [] and r.json()["connection"] == "down"
+
+
+async def test_the_public_feed_carries_running_totals_that_add_up_across_batches():
+    from services.api.routes.public import public_feed
+    r = fr.FakeRedis(decode_responses=True)
+    for _ in range(2):
+        await publish(r, Batch({"certs": 100, "names": 140, "candidates": 3, "new_candidates": 2, "dead_lettered": 0}))
+    t = (await public_feed(r))["totals"]
+    assert (t["certs"], t["names"], t["candidates"]) == (200, 280, 4) and t["since"] > 0

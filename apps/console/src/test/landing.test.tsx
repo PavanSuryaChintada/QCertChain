@@ -134,6 +134,24 @@ it("with the feed up, the hero shows real certificates labelled Live, candidates
   expect(screen.queryByRole("figure", { name: /^Illustration:/ })).toBeNull();
 });
 
+it("the hero shows running totals: certificates checked, over how long, candidates and confirmed", async () => {
+  const since = Math.floor(Date.now() / 1000) - 2.5 * 3600;
+  mockApi({ ...FEED, totals: { since, certs: 1234567, names: 2000000, candidates: 321, confirmed: 4 } });
+  home();
+  const t = await screen.findByTestId("ct-totals");
+  expect(within(t).getByText("12,34,567")).toBeInTheDocument();
+  expect(within(t).getByText("2.5 hours")).toBeInTheDocument();
+  expect(within(t).getByText("321")).toBeInTheDocument();
+  expect(within(t).getByText("4")).toBeInTheDocument();
+});
+
+it("without totals yet, the hero shows no empty counters", async () => {
+  mockApi(FEED);
+  home();
+  await screen.findByRole("figure", { name: /^Live:/ });
+  expect(screen.queryByTestId("ct-totals")).toBeNull();
+});
+
 it("a replayed stream is labelled Replay, never Live", async () => {
   mockApi({ ...FEED, mode: "replay" });
   home();

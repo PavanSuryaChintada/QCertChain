@@ -35,6 +35,7 @@ FEED_SOURCE = {"certstream": "live", "replay": "replay", "seed": "seed", "email"
 # because they are rare. Certificate logs only: the email analyzer's and seeded names belong to organisations.
 RECENT, RECENT_CANDIDATES = "certs:recent", "certs:recent_candidates"
 RECENT_N, RECENT_CANDIDATES_N = 6, 3
+TOTALS = "stats:totals"  # running counts for the home page: certs, names, candidates, confirmed, since (epoch s)
 PUBLIC_SOURCES = {"live", "replay"}
 
 
@@ -151,6 +152,10 @@ async def publish(redis, b: Batch) -> None:
             if items:
                 p.lpush(key, *items)  # the batch's last item ends up first: newest first
                 p.ltrim(key, 0, n - 1)
+        p.hsetnx(TOTALS, "since", int(time.time()))
+        p.hincrby(TOTALS, "certs", b.stats.get("certs", 0))
+        p.hincrby(TOTALS, "names", b.stats.get("names", 0))
+        p.hincrby(TOTALS, "candidates", b.stats.get("new_candidates", 0))
         await p.execute()
 
 

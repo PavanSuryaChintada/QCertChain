@@ -35,6 +35,7 @@ function LiveLog({ feed }: { feed: PublicFeed }) {
   return (
     <figure className="ct-log ct-live" aria-label={`${mode}: certificates as they are logged, and the decision on each`}>
       <p className="ct-log-head"><span className="ct-mode">{mode}</span> Certificate Transparency log</p>
+      <Totals feed={feed} />
       <ol className="ct-log-rows">
         {feed.recent.map((r, i) => (
           <li key={r.name + r.ts} className="ct-row ct-passed" style={{ "--i": i } as CSSProperties}>
@@ -76,6 +77,29 @@ function LiveLog({ feed }: { feed: PublicFeed }) {
         names are partly hidden: a candidate is suspicious, not verified, and only evidence confirms.
       </figcaption>
     </figure>
+  );
+}
+
+function hours(since: number): string {
+  const h = Math.max(0, Date.now() / 1000 - since) / 3600;
+  return h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : `${h.toFixed(1)} hours`;
+}
+
+/** Running counts from the stream (server-side, since `since`): how many certificates, and what came of them. */
+function Totals({ feed }: { feed: PublicFeed }) {
+  const t = feed.totals;
+  if (!t?.certs || !t.since) return null;
+  const n = (x?: number) => (x ?? 0).toLocaleString("en-IN");
+  return (
+    <div data-testid="ct-totals">
+      <dl className="ct-totals">
+        <div><dt>Certificates checked</dt><dd>{n(t.certs)}</dd></div>
+        <div><dt>In</dt><dd>{hours(t.since)}</dd></div>
+        <div><dt>Candidates</dt><dd>{n(t.candidates)}</dd></div>
+        <div><dt>Confirmed</dt><dd>{n(t.confirmed)}</dd></div>
+      </dl>
+      <p className="ct-totals-rate">{feed.certs_per_sec.toFixed(0)} certs/s now · {n(t.names)} names checked</p>
+    </div>
   );
 }
 

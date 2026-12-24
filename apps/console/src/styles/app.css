@@ -282,6 +282,11 @@ textarea.input { height: auto; padding: 8px; font-family: var(--font-mono); font
 .ct-chip-candidate { background: var(--candidate-bg); border-color: var(--candidate-bg); color: var(--candidate); }
 .ct-chip-confirmed { background: var(--confirmed-bg); border-color: var(--confirmed-bg); color: var(--confirmed); }
 .ct-mode { display: inline-block; margin-right: 8px; padding: 0 8px; background: var(--focus); color: var(--paper); font-family: var(--font-sans); font-weight: 600; }
+.ct-totals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 12px; margin: 0; padding: 8px 12px 4px; }
+.ct-totals dt { color: var(--hairline-firm); font-family: var(--font-sans); font-size: 11px; }
+.ct-totals dd { margin: 0; font-variant-numeric: tabular-nums; font-size: 15px; font-weight: 600; }
+.ct-totals-rate { margin: 0; padding: 0 12px 8px; border-bottom: 1px solid var(--ink-2); color: var(--hairline-firm); font-family: var(--font-sans); font-size: 12px; }
+@media (max-width: 480px) { .ct-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .ct-log-sub { padding: 8px 12px 0; border-top: 1px solid var(--ink-2); color: var(--hairline-firm); font-family: var(--font-sans); font-size: 12px; }
 .ct-log-caption { padding: 8px 12px; border-top: 1px solid var(--ink-2); color: var(--hairline-firm); font-family: var(--font-sans); font-size: 12px; }
 @keyframes ct-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }

@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends
 from services.api.deps import get_conn, get_redis
 from services.api.repos.campaigns import active_public as active_campaigns
 from services.api.routes.stream import read_state
-from services.api.workers.triage_worker import RECENT, RECENT_CANDIDATES, RECENT_CANDIDATES_N, RECENT_N
+from services.api.workers.triage_worker import RECENT, RECENT_CANDIDATES, RECENT_CANDIDATES_N, RECENT_N, TOTALS
 
 router = APIRouter()  # no key
 CACHE_S = 2.0
@@ -36,7 +36,8 @@ async def public_feed(r) -> dict:
     cand = [json.loads(x) for x in await r.lrange(RECENT_CANDIDATES, 0, RECENT_CANDIDATES_N - 1)]
     return {"mode": st.mode, "connection": st.connection, "certs_per_sec": st.certs_per_sec,
             "recent": [{"name": d["name"], "ts": d["ts"]} for d in plain],
-            "candidates": [{"name": mask(d["name"], d.get("etld1")), "ts": d["ts"]} for d in cand]}
+            "candidates": [{"name": mask(d["name"], d.get("etld1")), "ts": d["ts"]} for d in cand],
+            "totals": {k: int(v) for k, v in (await r.hgetall(TOTALS)).items()}}
 
 
 @router.get("/certs/public")

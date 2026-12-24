@@ -31,6 +31,8 @@ export interface PublicCampaign { id: string; brands: string[]; domain_count: nu
 export interface PublicFeed {
   mode: "live" | "replay"; connection: string; certs_per_sec: number; recent: PublicCert[]; candidates: PublicCert[];
   campaigns?: PublicCampaign[];
+  /** running counts since `since` (epoch seconds); absent until the first batch */
+  totals?: { since?: number; certs?: number; names?: number; candidates?: number; confirmed?: number };
 }
 export interface SuperOrg {
   slug: string; name: string; category: Category; active: boolean; created_at: string | null; live_keys: number;
