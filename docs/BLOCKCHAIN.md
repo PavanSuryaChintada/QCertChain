@@ -6,7 +6,7 @@ Read before writing anything in `contracts/` or `packages/evidence/`.
 
 ## 1. Why a ledger at all
 
-A judge will ask, and "because blockchain" loses. The honest answer is four specific properties, and this problem needs all four:
+A reviewer will ask, and "because blockchain" loses. The honest answer is four specific properties, and this problem needs all four:
 
 **Cross-organisation sharing.** SBI gets hit by a kit on Monday. HDFC gets hit by the same kit on Wednesday and starts from zero. Neither will send the other its internal telemetry. A shared commitment layer gives the second organisation the campaign instantly.
 

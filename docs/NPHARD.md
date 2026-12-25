@@ -26,7 +26,7 @@ A domain dies if **any one** of its dependencies is removed.
 
 So each infrastructure node *v* "covers" the set of domains that depend on it. Choosing *k* nodes to maximise the number of domains covered is **maximum coverage** — a classic NP-hard problem, and not approximable better than 1−1/e unless P=NP.
 
-**This is the correct name for it. Use it.** Do not call it "network interdiction" or "graph partitioning" — a judge who knows the field will notice.
+**This is the correct name for it. Use it.** Do not call it "network interdiction" or "graph partitioning" — a reviewer who knows the field will notice.
 
 ---
 

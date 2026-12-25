@@ -200,4 +200,4 @@ CUT   9. PSI cross-org overlap
 | Clustering merges everything | Raise the edge threshold. Never lower it to inflate the number. |
 | QAOA fails on stage | Backend selector falls to CP-SAT. The log line shows it. **That's a feature — say so.** |
 | Chain node dies | Anchoring queue shows pending; everything else continues. Say it's non-blocking by design. |
-| A judge says "Netcraft does this" | "Correct — CT monitoring is established. Our contribution is campaign-level interdiction, the cross-org ledger, and the evidence chain. We didn't invent CT monitoring and we don't claim to." |
+| Someone says "Netcraft does this" | "Correct — CT monitoring is established. Our contribution is campaign-level interdiction, the cross-org ledger, and the evidence chain. We didn't invent CT monitoring and we don't claim to." |

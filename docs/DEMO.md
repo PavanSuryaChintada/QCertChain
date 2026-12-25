@@ -83,7 +83,7 @@ Needs the laptop stack and the tunnel up (`docs/DEPLOY.md` §10). On https://q-c
 | Click | On screen | Say |
 |---|---|---|
 | The home page | The certificate log (an illustration, captioned so), the life of a phishing domain, what a team gets, how evidence is collected, the pipeline, a labelled roadmap | "Most defences act when a blocklist catches up. We act when the certificate is logged." |
-| Try the console → **Open** beside Bank One | Bank One's console with its read-only key: it can look, never change | "Every organisation on the platform, with a read-only key a judge can open." |
+| Try the console → **Open** beside Bank One | Bank One's console with its read-only key: it can look, never change | "Every organisation on the platform, with a read-only key anyone can open." |
 | **Sign in** (top bar) → super admin | The panel: every organisation, its category, campaigns, chain status, keys | "Sign-in is the platform operator's only. The password is throttled before it is checked." |
 | Create an organisation: a name, category E-commerce | A new row, "Setting up", then one campaign and chain registered | "It gets its own chain account, a seeded demo campaign imitating a brand of its sector, and its sector's live candidates." |
 | **Open console** on the new row | Its own console; the Live queue opens on its sector | "It sees only its own data: row-level security, not a filter in the UI." |
@@ -122,7 +122,7 @@ Never type the super admin password on camera; sign in before recording. If a ne
 | Time | Click | On screen | Say |
 |---|---|---|---|
 | 5:00 | Scroll to Solvers | Greedy, CP-SAT, simulated annealing, QAOA and exhaustive search: covered, targets, ms, gap vs CP-SAT | "Same problem, five solvers, every row shown. Exhaustive search checks every plan after reduction and confirms CP-SAT's optimum." |
-| 5:40 | Click **Run again** | It re-runs live (seconds for QAOA) | "Nothing pre-baked: a judge can run it." |
+| 5:40 | Click **Run again** | It re-runs live (seconds for QAOA) | "Nothing pre-baked: anyone can run it." |
 | 6:10 | Scroll to the formulation panel | QUBO variables, qubits, circuit depth, what the reduction discarded | "CP-SAT is production. The same QUBO runs on QAOA. The claim is about scaling, not speed today." |
 
 ## 7:00–9:00 Evidence and the ledger

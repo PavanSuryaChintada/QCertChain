@@ -14,7 +14,7 @@ Visual and interaction spec. These tokens are locked. Do not invent values.
 
 A candidate is grey. A confirmed phishing domain is red. Every other element — panels, rules, labels, buttons, type — is greyscale on a cool dark ground.
 
-This is not aesthetic preference. **The most dangerous failure in this product is a judge, or a real analyst, reading a candidate as an accusation.** Colour discipline is what prevents it.
+This is not aesthetic preference. **The most dangerous failure in this product is a reviewer, or a real analyst, reading a candidate as an accusation.** Colour discipline is what prevents it.
 
 **Signature element:** the **certificate stream** — a live monospace ticker down the right rail, always visible, never collapsible. Raw certificates arriving in real time, most scrolling past in grey, the occasional one flaring. It is the proof that this is live and not a mockup.
 
@@ -178,7 +178,7 @@ Targets in rank order, mono throughout, kill counts right-aligned.
 ● REPLAY · capture.jsonl --state-replay
 ● RECONNECTING           --state-down
 ```
-**Replay must be visually distinct from live.** Presenting replayed data as live, even accidentally, is the kind of thing that ends a hackathon run.
+**Replay must be visually distinct from live.** Presenting replayed data as live, even accidentally, is the kind of thing that ends a demo's credibility.
 
 ---
 

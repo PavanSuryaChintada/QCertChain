@@ -1,4 +1,4 @@
-"""The judges' demo (no-Docker path) runs end to end: deception evidence alone stays a candidate, with a strong page
+"""The demo (no-Docker path) runs end to end: deception evidence alone stays a candidate, with a strong page
 signal it confirms, and the sealed bundle verifies (main() returns 0 only then)."""
 import sys
 

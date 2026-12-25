@@ -144,7 +144,7 @@ CLIP ViT-B/32  →  512-dim embedding  →  cosine similarity
                   against reference brand login screenshots
 ```
 
-**Why no training:** you would need thousands of labelled phishing screenshots per brand. They do not exist and you cannot make them in a hackathon. Pretrained visual embeddings already separate "looks like the SBI login page" from "looks like a blog" — that is exactly what they were trained for.
+**Why no training:** you would need thousands of labelled phishing screenshots per brand. They do not exist and you cannot make them in a short build. Pretrained visual embeddings already separate "looks like the SBI login page" from "looks like a blog" — that is exactly what they were trained for.
 
 ### Reference set — this is the work
 

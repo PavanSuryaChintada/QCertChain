@@ -98,7 +98,7 @@ Live feed, campaign list, graph, plan review, evidence viewer, cross-org feed, m
 - Second-org console shows the campaign inherited from the ledger with reporter provenance
 - Everything works with Qiskit uninstalled
 
-**Judged on:**
+**What success looks like:**
 - The timing argument — 6 hours before the first email, 4 days before Safe Browsing
 - Campaign-level interdiction rather than per-URL blocking
 - Confirmation discipline — candidates are never coloured as verdicts

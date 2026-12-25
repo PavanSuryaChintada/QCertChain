@@ -78,7 +78,7 @@ def run_once() -> None:
     """One tunnel, from start until Cloudflare drops it or cloudflared exits."""
     from services.api.db import engine
     npx = shutil.which("npx") or "npx"
-    # --protocol http2 / --edge-ip-version 4: some networks (hackathon/college Wi-Fi) block cloudflared's default
+    # --protocol http2 / --edge-ip-version 4: some networks (college or venue Wi-Fi) block cloudflared's default
     # QUIC path (UDP 7844) and have no working IPv6 egress. HTTP/2 over IPv4 TCP is Cloudflare's documented fallback
     # and the only path that connects on such a network; it is harmless where QUIC also works.
     p = subprocess.Popen(f'"{npx}" -y cloudflared tunnel --no-autoupdate --protocol http2 --edge-ip-version 4 --url {API}', shell=True,

@@ -2,7 +2,7 @@
 
 Setup, verification, and the things that actually break.
 
-**Run every checkpoint.** Each one takes seconds and catches a class of failure that costs hours if discovered later. The most expensive hackathon failures are environment failures found at hour 30.
+**Run every checkpoint.** Each one takes seconds and catches a class of failure that costs hours if discovered later. The most expensive build failures are environment failures found at hour 30.
 
 ---
 

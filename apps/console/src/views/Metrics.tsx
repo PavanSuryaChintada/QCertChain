@@ -161,7 +161,7 @@ function ResponseTimePanel({ r }: { r: MetricsReport }) {
   );
 }
 
-/** R2.1 of the hackathon rubric: precision and recall on an EQUAL-SIZE PhishTank/OpenPhish vs Tranco set. Shown
+/** R2.1 of the evaluation rubric: precision and recall on an EQUAL-SIZE PhishTank/OpenPhish vs Tranco set. Shown
  *  beside the 1:1000 figure, never instead of it, with the targets it does and does not meet stated plainly. */
 function BalancedPanel({ r }: { r: MetricsReport }) {
   const b = r.rubric_balanced;

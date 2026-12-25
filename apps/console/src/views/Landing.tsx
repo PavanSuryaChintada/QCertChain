@@ -433,7 +433,7 @@ function TryTheConsole() {
 }
 
 /** One-click sample logins: every organisation's read-only key, each a single button. The fastest way in for a
- *  judge — click and you are in that organisation's console (you can look, never change). */
+ *  visitor — click and you are in that organisation's console (you can look, never change). */
 function SampleLogins() {
   const orgs = useQuery({ queryKey: ["public-orgs"], queryFn: ({ signal }) => api.publicOrgs(signal), retry: false });
   const list = (orgs.data ?? []).filter((o) => o.demo_key);

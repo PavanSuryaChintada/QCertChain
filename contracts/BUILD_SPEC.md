@@ -299,7 +299,7 @@ contract Attestation {
 }
 ```
 
-**`Disputed` matters more than it looks.** A system that only accumulates accusations with no dissent mechanism is a censorship tool. Say this if a judge asks about false positives.
+**`Disputed` matters more than it looks.** A system that only accumulates accusations with no dissent mechanism is a censorship tool. Say this if anyone asks about false positives.
 
 ---
 

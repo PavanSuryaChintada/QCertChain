@@ -27,7 +27,7 @@ Plus a permissioned ledger so one organisation's detection instantly protects th
 ### 2.1 Never fire a real takedown
 We **generate** evidence-backed abuse reports. We **never submit** them.
 
-Auto-submitting abuse reports from a hackathon project is a real-world action against real domains, and one false positive takes a legitimate business offline. The generated request is just as convincing in a demo.
+Auto-submitting abuse reports from this project is a real-world action against real domains, and one false positive takes a legitimate business offline. The generated request is just as convincing in a demo.
 
 No code in this repo sends email, files abuse forms, or calls registrar APIs. If you find yourself writing an SMTP client, stop.
 

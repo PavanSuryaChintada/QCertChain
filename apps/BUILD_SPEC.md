@@ -17,7 +17,7 @@ Analyst console. Read `../CLAUDE.md` and `../docs/DESIGN.md` first — the desig
 8. Ops log
 ```
 
-Items 1–2 are the credibility layer. A judge decides whether this is real in the first four seconds, and a live certificate ticker is what convinces them.
+Items 1–2 are the credibility layer. A visitor decides whether this is real in the first four seconds, and a live certificate ticker is what convinces them.
 
 ---
 

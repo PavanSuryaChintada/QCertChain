@@ -1,7 +1,7 @@
 """Measure everything the technical report states (spec §4.2) -> reports/metrics.json.
 
 Every metric records value, n, dataset, method and measured_at — or {"unavailable": reason}. Nothing is
-estimated. Balanced-set precision is computed once, for the HWA26 rubric (rubric_balanced), and only reported
+estimated. Balanced-set precision is computed once, for the evaluation rubric (rubric_balanced), and only reported
 beside the 1-in-1000 number (MODELS.md §0). Run after the live pipeline has run.
 
     PYTHONPATH=. python -m scripts.evaluate [--since ISO] [--only section,section]
@@ -100,7 +100,7 @@ def triage_model():
 
 @section
 def rubric_balanced():
-    """The HWA26 R2.1 number, asked for as precision/recall on PhishTank/OpenPhish vs Tranco. Computed on an EQUAL-SIZE
+    """The R2.1 number, asked for as precision/recall on PhishTank/OpenPhish vs Tranco. Computed on an EQUAL-SIZE
     test set because that is what the rubric asks — and reported only BESIDE the 1-in-1000 figure, never instead of it
     (MODELS.md §0: on the live stream 1 certificate in ~1,000 is phishing, so balanced precision overstates it)."""
     import random as _random
