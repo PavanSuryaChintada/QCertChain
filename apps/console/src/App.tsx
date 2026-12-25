@@ -19,6 +19,7 @@ import { ScalabilityPage } from "./views/Scalability";
 import { TourOverlay } from "./tour/TourOverlay";
 import { TourStartPage } from "./tour/TourStart";
 import { DomainDrawer } from "./views/DomainDetail";
+import { SavedViewBanner } from "./components/SavedViewBanner";
 import { PageHeader } from "./components/Page";
 import { Link } from "react-router-dom";
 
@@ -38,6 +39,7 @@ export default function App() {
       <Header />
       <main className="main">
         <div className="content">
+          <SavedViewBanner />
           <Routes>
             <Route path="/" element={<DashboardPage />} />
             <Route path="/architecture" element={<ArchitecturePage />} />

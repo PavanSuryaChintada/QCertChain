@@ -1,6 +1,7 @@
 // Typed client for the QCertChain API. The console talks only to this API, always with the X-API-Key header.
 import { KEY_HEADER, authHeaders, getKey, setKey } from "./auth";
 import { DISCOVERY, discoverApiUrl, shouldDiscover, type Discovery } from "./apiUrl";
+import { leaveSavedView, savedResponse, savedViewActive } from "./snapshot";
 
 /** The API base: VITE_API_URL at build time, replaced at run time by the published tunnel URL (lib/apiUrl.ts). */
 // not localhost: on Windows each new connection to localhost first tries IPv6 (~200 ms)
@@ -339,6 +340,30 @@ export class ApiError extends Error {
  *  A 401 is re-checked once before signing out: while the database was dropping connections (2026-10-09) a valid
  *  key was seen rejected, and signing an analyst out mid-demo for it costs more than one extra request. */
 export async function apiFetch(path: string, init?: RequestInit, discovery?: Discovery | null): Promise<Response> {
+  const method = (init?.method ?? "GET").toUpperCase();
+  if (savedViewActive()) {
+    const saved = await savedResponse(path, method, getKey());
+    if (saved) return saved;
+  }
+  let r: Response;
+  try {
+    r = await liveFetch(path, init, discovery);
+  } catch (e) {
+    if ((e as Error)?.name === "AbortError") throw e;
+    const saved = await savedResponse(path, method, getKey()); // the live system is off: the saved view, if any
+    if (saved) return saved;
+    throw e;
+  }
+  if (r.status === 502 || r.status === 530) { // the tunnel is up but nothing answers behind it
+    const saved = await savedResponse(path, method, getKey());
+    if (saved) return saved;
+  } else {
+    leaveSavedView();
+  }
+  return r;
+}
+
+async function liveFetch(path: string, init?: RequestInit, discovery?: Discovery | null): Promise<Response> {
   const key = getKey();
   // on this machine (dev server, local demo, offline e2e) the API is local: never look it up on the internet
   const lookup = discovery !== undefined ? discovery : shouldDiscover(window.location.hostname) ? DISCOVERY : null;

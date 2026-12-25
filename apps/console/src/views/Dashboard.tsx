@@ -13,6 +13,7 @@ import { ViewStateView } from "../components/States";
 import { PageHeader, Section } from "../components/Page";
 import { COMPONENTS } from "./Health";
 import { DomainCell } from "./LiveQueue";
+import { useSavedView } from "../lib/snapshot";
 
 function Kpi({ to, label, value, sub, title }: { to: string; label: string; value: string; sub?: string; title?: string }) {
   return (
@@ -140,6 +141,7 @@ export function DashboardPage() {
   const counts = useLiveQuery<CandidateCounts>({ queryKey: ["candidate-counts", "", ""], queryFn: (s) => api.candidateCounts(undefined, s), poll: POLL_MS, isEmpty: () => false });
   const complaints = useLiveQuery<Complaint[]>({ queryKey: ["complaints"], queryFn: (s) => api.complaints(s), poll: 15000, isEmpty: () => false });
   const c = counts.data;
+  const saved = useSavedView();
   const n = (x: number | undefined) => (x == null ? "–" : fmtInt(x));
   const open = (complaints.data ?? []).filter((x) => x.status !== "site_offline").length;
   return (
@@ -162,7 +164,7 @@ export function DashboardPage() {
                    sub={`${n(c?.rechecked_today)} re-checked in 24 h`} title="Found offline at the last scheduled re-check" />
               <Kpi to="/complaints" label="Open complaints" value={complaints.data ? fmtInt(open) : "–"} sub="Simulated abuse desk" />
               <Kpi to="/queue" label="Certificates per second" value={fmtNum(s.stream.certs_per_sec, s.stream.certs_per_sec < 10 ? 1 : 0)}
-                   sub={s.stream.mode === "replay" ? "Replay" : "Live"} title={`Stream ${s.stream.mode}, ${s.stream.connection}`} />
+                   sub={saved ? "Saved" : s.stream.mode === "replay" ? "Replay" : "Live"} title={`Stream ${s.stream.mode}, ${s.stream.connection}`} />
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 420px), 1fr))", gap: 24 }}>
               <Section id="dash-live" title={`Live certificates: ${watching(c?.brands)}`}

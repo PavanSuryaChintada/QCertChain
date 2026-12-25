@@ -469,7 +469,8 @@ function CampaignHeader({ c }: { c: Campaign }) {
  *  the analyst was missing: report the whole campaign from one place. QCertChain never submits (CLAUDE.md §2.1). */
 function CampaignReports({ campaignId }: { campaignId: string }) {
   const q = useLiveQuery<EvidenceSummary[]>({ queryKey: ["campaign-reports", campaignId],
-    queryFn: (s) => api.evidenceList(200, s), isEmpty: () => false, staleTime: 30_000 });
+    // shortcut: the newest 50 bundles (the API's maximum); a campaign filter on /evidence would list them all
+    queryFn: (s) => api.evidenceList(50, s), isEmpty: () => false, staleTime: 30_000 });
   const rows = (q.data ?? []).filter((b) => b.campaign_id === campaignId);
   return (
     <Section id="sec-reports" title="Takedown reports">

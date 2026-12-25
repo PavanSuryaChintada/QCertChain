@@ -8,6 +8,8 @@ import { HashDisplay } from "../components/HashDisplay";
 import { LandingIcon } from "../components/LandingIcons";
 import { PipelineDiagram } from "../components/PipelineDiagram";
 import { SystemDesign } from "../components/SystemDesign";
+import { SavedViewBanner } from "../components/SavedViewBanner";
+import { useSavedView } from "../lib/snapshot";
 import { AFTER, CONTRASTS, EVIDENCE, HERO, LIFELINE, LOG_ILLUSTRATION, OFFER, POSITIONING, ROADMAP, SECURITY, TIMING,
          TIMING_STEPS, type Item } from "../explain/landing";
 import { CT_TO_CANDIDATE, MEASURED, type MeasuredStep } from "../explain/measured";
@@ -86,7 +88,8 @@ export function HeroLookup() {
 type LogView = "all" | "passed" | "candidates" | "campaigns";
 
 function LiveLog({ feed }: { feed: PublicFeed }) {
-  const mode = feed.mode === "replay" ? "Replay" : "Live";
+  const saved = useSavedView();
+  const mode = saved ? "Saved" : feed.mode === "replay" ? "Replay" : "Live";
   const [view, setView] = useState<LogView>("all");
   const [needle, setNeedle] = useState("");
   const has = (s: string) => !needle.trim() || s.toLowerCase().includes(needle.trim().toLowerCase());
@@ -150,22 +153,25 @@ function LiveLog({ feed }: { feed: PublicFeed }) {
   );
 }
 
-function hours(since: number): string {
-  const h = Math.max(0, Date.now() / 1000 - since) / 3600;
+function hours(since: number, until: number = Date.now() / 1000): string {
+  const h = Math.max(0, until - since) / 3600;
   return h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : `${h.toFixed(1)} hours`;
 }
 
 /** Running counts from the stream (server-side, since `since`): how many certificates, and what came of them. */
 function Totals({ feed }: { feed: PublicFeed }) {
+  const saved = useSavedView();
+  const modeLabel = saved ? "Saved" : feed.mode === "replay" ? "Replay" : "Live";
+  const until = saved ? Date.parse(saved) / 1000 : undefined;
   const t = feed.totals;
   if (!t?.certs || !t.since) return null;
   const n = (x?: number) => (x ?? 0).toLocaleString("en-IN");
   return (
-    <div data-testid="ct-totals" className="hero-stats" aria-label={`${feed.mode === "replay" ? "Replay" : "Live"} totals`}>
-      <p className="hero-stats-head"><span className="ct-mode">{feed.mode === "replay" ? "Replay" : "Live"}</span> Since the stream started</p>
+    <div data-testid="ct-totals" className="hero-stats" aria-label={`${modeLabel} totals`}>
+      <p className="hero-stats-head"><span className="ct-mode">{modeLabel}</span> Since the stream started</p>
       <dl className="ct-totals">
         <div><dt>Certificates checked</dt><dd>{n(t.certs)}</dd></div>
-        <div><dt>In</dt><dd>{hours(t.since)}</dd></div>
+        <div><dt>In</dt><dd>{hours(t.since, until)}</dd></div>
         <div><dt>Candidates</dt><dd>{n(t.candidates)}</dd></div>
         <div><dt>Confirmed</dt><dd>{n(t.confirmed)}</dd></div>
       </dl>
@@ -536,6 +542,7 @@ export function LandingPage({ tourNote = false, signinNote = false }: { tourNote
         </div>
       </header>
       <main className="main" style={{ marginLeft: 0 }}>
+        <SavedViewBanner />
         <section className="hero-band" aria-labelledby="hero-title">
           <div className="hero-inner">
             <div className="hero-text">

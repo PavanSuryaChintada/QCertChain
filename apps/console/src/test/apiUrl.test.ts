@@ -62,5 +62,8 @@ it("on this machine a request that fails is not looked up on Supabase (the offli
   // jsdom serves from localhost, like the local demo and the offline e2e
   const f = vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("Failed to fetch"));
   await expect(apiFetch("/campaigns")).rejects.toThrow("Failed to fetch");
-  expect(f).toHaveBeenCalledTimes(1);
+  // the API once, then only this site's own saved-view files: never Supabase or anywhere else
+  const urls = f.mock.calls.map(([u]) => String(u));
+  expect(urls.filter((u) => u.endsWith("/campaigns"))).toHaveLength(1);
+  expect(urls.every((u) => u.endsWith("/campaigns") || u.startsWith("/snapshot/"))).toBe(true);
 });
