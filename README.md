@@ -2,8 +2,7 @@
 
 **Phishing campaign interdiction.** Catch the certificate before the email is sent, and take the whole campaign down in four moves.
 
-> **HackWithAditya 2026 · HWA26-JUPQ · Team Qtron (No. 129)** — Chintada Pavan Surya (lead) · Guna Sree Kimidi · Divya Pyla · Ramya Sri Pallati.
-> Phase-2 requirement-by-requirement mapping with measured evidence: [`jupq submission/REQUIREMENTS_COVERAGE.md`](jupq%20submission/REQUIREMENTS_COVERAGE.md).
+Built by Chintada Pavan Surya (lead) · Guna Sree Kimidi · Divya Pyla · Ramya Sri Pallati.
 
 ---
 
@@ -46,7 +45,7 @@ A URL classifier. Paste a URL, get *"malicious: 94%."*
 | 4 | **Cluster** | Infrastructure graph → campaigns |
 | 5 | **Interdict** | Maximum coverage under a takedown budget |
 
-## Phase-2 requirements (HWA26-JUPQ)
+## Requirements coverage
 
 | # | Requirement | Status | Where |
 |---|-------------|--------|-------|
@@ -57,14 +56,38 @@ A URL classifier. Paste a URL, get *"malicious: 94%."*
 | R5 | Telugu/Hindi + accessible web app | ✅ | EN/TE/HI on every screen (888 strings), voice alerts, Lighthouse a11y 92 |
 | NFR | Performance, tests, one-command setup | ✅ | Triage ~0.3 ms, 68% backend coverage, `python -m scripts.demo up` |
 
-Every figure is measured and regenerated from [`reports/metrics.json`](reports/metrics.json). Full mapping and the honest metrics story (why recall is reported the way it is, and why catching the certificate beats classifying the URL): [`jupq submission/REQUIREMENTS_COVERAGE.md`](jupq%20submission/REQUIREMENTS_COVERAGE.md).
+Every figure is measured and regenerated from [`reports/metrics.json`](reports/metrics.json).
 
 ## Architecture
 
-![QCertChain architecture: CT logs to certstream, ingest, Redis, triage, candidate store, confirmation, campaign graph, takedown plan, evidence bundle, ledger anchor and abuse report](paper/figures/png/D1_architecture.png)
+![QCertChain system design and scaling: CT source and ingest feed Redis streams; an agentic worker pipeline (triage, confirm, enrich, campaign graph, interdiction, evidence, anchor); PostgreSQL, EVM ledger and object storage; abuse report, takedown plan and honey-token alert actions](docs/system-design.png)
 
-One page, generated from the code paths and the measured numbers in `reports/metrics.json` (`paper/figs/`). The
-live version, with per-component status, is the console's **Architecture** page.
+Solid boxes are built; dashed boxes are planned. ×N runs as many copies, ×1 runs as one.
+
+**The pipeline, left to right:**
+
+| Stage | What it does | Runs as |
+|---|---|---|
+| **CT source** | Public Certificate Transparency logs (Google, Cloudflare, Let's Encrypt) through a self-hosted `certstream-server-go` | websocket, ~200k certs/min |
+| **Ingest** | Parses each certificate, extracts its names, `XADD`s to the certs stream | 1 (standby planned) |
+| **Redis streams** | `certs` stream, `enrich` queue (with a priority lane), `retry`, `anchor` and a `dead-letter` list for malformed records | AOF + replica planned |
+| **Triage** | Brand tokens, lookalikes, homoglyphs, rules + model, under 5 ms a name. Produces *candidates*, never verdicts | ×N, scaled on lag |
+| **Confirm** | Headless browser behind an SSRF guard: screenshot, DOM, favicon, copy of the brand's real page, where the form sends its data | ×N |
+| **Enrich** | DNS, WHOIS, ASN, kit and favicon hashes | ×N |
+| **Campaign graph** | Links confirmed domains by shared hosting, nameservers, certificate and kit | ×1 |
+| **Interdiction** | Fewest takedowns (IP, nameserver, registrar) that kill the campaign, on OR-Tools CP-SAT | ×1 |
+| **Evidence** | Bundles every artifact into a Merkle tree signed with Ed25519 | ×N |
+| **Anchor** | Writes the bundle hash, and only the hash, to the EVM ledger | ×1, single signer |
+| **Honey-token trap** | Decoy logins typed into confirmed or drill pages; a bank can check whether a login it received is one of ours | on request |
+
+**Data and ledger:** PostgreSQL on Supabase with row-level security on every table, the EVM ledger (hashes only),
+private object storage with signed URLs.
+**Actions:** an abuse report (generated, never sent), the takedown plan, and a honey-token alert to the bank.
+**Serving:** FastAPI behind API keys and rate limits for the analyst console (React, Vercel) and partner
+organisations; WAF, load balancer and autoscaling are planned. **Observability** (Prometheus, Grafana,
+OpenTelemetry, Sentry) is planned.
+
+The live version, with per-component status, is the console's **Architecture** page.
 
 ---
 
@@ -92,16 +115,28 @@ We state these plainly — they are design boundaries, not surprises.
 
 ---
 
-## Stack
+## Tech stack
 
-**Ingest** Python 3.11 · websockets · certstream · Redis Streams
-**Enrichment** dnspython · RDAP · pyasn · httpx · Playwright · tldextract · rapidfuzz
-**API** FastAPI · Pydantic v2 · PostgreSQL 16 · SQLAlchemy 2
-**Graph** NetworkX
-**Optimisation** OR-Tools CP-SAT *(production)* · Qiskit + Aer QAOA
-**Crypto** Ed25519 (PyNaCl) · SHA-256 Merkle
-**Chain** Solidity 0.8.24 · Hardhat · ethers.js
-**Console** Vite · React 18 · TypeScript · Tailwind · Cytoscape.js
+Every entry is a real dependency: [`services/api/requirements.txt`](services/api/requirements.txt),
+[`apps/console/package.json`](apps/console/package.json), [`contracts/package.json`](contracts/package.json),
+[`docker-compose.yml`](docker-compose.yml).
+
+| Layer | Technology |
+|---|---|
+| **CT source** | Certificate Transparency logs via self-hosted `certstream-server-go` v1.10.1 (Docker) |
+| **Ingest and queues** | Python 3.11 · `websockets` · Redis 7 Streams (`redis`) |
+| **Triage** | Brand tokens, homoglyph normalisation, `rapidfuzz` · `tldextract` · rules first, then a `scikit-learn` model (`joblib`, `numpy`) |
+| **Confirmation** | Playwright (headless Chromium) · `httpx` · `mmh3` favicon hashes · DOM structure hash · copy check against the brand's real page |
+| **Enrichment** | `dnspython` · RDAP · `python-whois` · Team Cymru IP-to-ASN over DNS |
+| **Campaign graph** | NetworkX (in-process) |
+| **Optimisation** | OR-Tools CP-SAT *(production)* · greedy fallback · Qiskit 1.2.4 + Aer 0.15.1 QAOA *(optional, `requirements-quantum.txt`)* |
+| **Evidence** | SHA-256 Merkle tree · Ed25519 signatures (`pynacl`) — [`packages/evidence`](packages/evidence) |
+| **Ledger** | Solidity 0.8.24 · Hardhat · OpenZeppelin · `web3` (Python client) · local EVM node |
+| **API** | FastAPI · Uvicorn · Pydantic v2 · `python-multipart` · SQLAlchemy 2 · `psycopg` 3 |
+| **Database** | PostgreSQL on Supabase, row-level security on every table ([`services/api/schema.sql`](services/api/schema.sql)) |
+| **Console** | Vite · React 18 · TypeScript · Tailwind CSS · TanStack Query · React Router · Cytoscape.js |
+| **Testing** | `pytest` · `pytest-asyncio` · `pytest-cov` · `fakeredis` · Vitest · Testing Library · Playwright end-to-end ([`e2e/`](e2e)) |
+| **Delivery** | Docker Compose · GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) · Vercel (console) · Railway (API) |
 
 ---
 
@@ -109,8 +144,8 @@ We state these plainly — they are design boundaries, not surprises.
 
 | | URL |
 |---|---|
-| Console (Vercel, `sin1`) | `<console URL: published at submission>` |
-| API (Railway, Singapore) | `<API URL: published at submission>` (`GET /health` is open; everything else needs a key) |
+| Console (Vercel, `sin1`) | https://q-cert.adityauniversty.in |
+| API (Railway, Singapore) | `<API URL: given on request>` (`GET /health` is open; everything else needs a key) |
 
 Everything runs in Singapore, next to the Supabase database (`ap-southeast-1`). `GET /health` shows the regions and
 the measured API-to-database round trip. How to deploy: [`docs/DEPLOY.md`](docs/DEPLOY.md).
@@ -125,9 +160,9 @@ reset data, and the repository is public.
 
 | Key | What it can do | How it is distributed |
 |---|---|---|
-| **Demo key** (Bank One SOC, read-only) | Read Bank One SOC's campaigns, plans, evidence and email analyses, plus the shared public certificate feed. `GET` only. | Published here at submission: `<published at submission>` |
-| **Bank One SOC org key** | Read and write within Bank One SOC: run interdiction plans, analyse emails, generate abuse reports, anchor to the ledger. | Given to evaluators privately, on request |
-| **Bank Two SOC org key** | The same for Bank Two SOC. It inherits Bank One's shared campaign through the ledger, never its telemetry. | Given to evaluators privately, on request |
+| **Demo key** (Bank One SOC, read-only) | Read Bank One SOC's campaigns, plans, evidence and email analyses, plus the shared public certificate feed. `GET` only. | Shown as a one-click sign-in on the console's home page |
+| **Bank One SOC org key** | Read and write within Bank One SOC: run interdiction plans, analyse emails, generate abuse reports, anchor to the ledger. | Given privately, on request |
+| **Bank Two SOC org key** | The same for Bank Two SOC. It inherits Bank One's shared campaign through the ledger, never its telemetry. | Given privately, on request |
 | **Admin key** | Platform only: `/admin/seed`, `/admin/reset`, `/admin/stream/mode`. It holds no organisation and reads no org data. | Never published |
 
 The demo key:
@@ -136,7 +171,7 @@ The demo key:
   works through `GET /evidence/{id}/verify`, which recomputes the proof and writes nothing.
 - **One organisation.** It is scoped to Bank One SOC. Bank Two SOC's data does not exist for it (`404`).
 - **Rate-limited** to 60 requests per minute (`429` with `Retry-After` above that). Normal console use stays under this.
-- **Temporary.** It will be revoked and rotated after evaluation. Only its SHA-256 is stored.
+- **Temporary.** It is rotated regularly. Only its SHA-256 is stored.
 
 Keys are created with `python -m scripts.create_api_key` (see [`docs/MIGRATION_RUNBOOK.md`](docs/MIGRATION_RUNBOOK.md) §5).
 
@@ -146,14 +181,30 @@ Keys are created with `python -m scripts.create_api_key` (see [`docs/MIGRATION_R
 
 ```
 CLAUDE.md                build rules: read first
-docs/                    specifications, runbooks and the report (index below)
-packages/interdict/      optimisation library: MIT, standalone
-packages/evidence/       Merkle + Ed25519 bundles
-services/                ingest · enrich · graph · ml · email · api (FastAPI + workers + schema.sql)
-scripts/                 schema, keys, capture, evaluation, report
-contracts/               Solidity + Hardhat
-apps/console/            analyst console
-deploy/                  Railway service configs + certstream image
+README.md                this file
+docker-compose.yml       Redis, certstream, test Postgres
+apps/console/            analyst console and public home page (Vite + React)
+contracts/               Solidity contracts + Hardhat
+data/                    brand list, allowlist, brand favicons, drill domains, platform abuse routes
+deploy/                  Railway service configs, certstream image, isolated decoy containers
+docs/                    specifications, runbooks, report and the system design picture
+e2e/                     browser end-to-end tests
+packages/interdict/      takedown optimiser: MIT, standalone
+packages/evidence/       Merkle + Ed25519 evidence bundles
+reports/                 measured metrics (reports/metrics.json) and investigation reports
+scripts/                 one-command demo stack, schema, keys, capture, evaluation, report
+services/ingest/         CT stream consumer
+services/enrich/         page fetch, confirmation gate, DNS/RDAP/ASN, clone check, re-check sweep
+services/graph/          campaign clustering
+services/ml/             triage model training, brand favicons
+services/email/          email-header analysis
+services/honeytoken/     honey-token logins and the trap
+services/decoy/          decoy log ingest
+services/monitor/        protected brands' own pages
+services/complaints/     simulated abuse desk (nothing is ever sent)
+services/api/            FastAPI app, workers, schema.sql
+services/tests/          backend test suite
+supabase/                database migrations
 ```
 
 ### Document index
