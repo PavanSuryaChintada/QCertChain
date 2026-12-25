@@ -2,7 +2,7 @@
 
 **Phishing campaign interdiction.** Catch the certificate before the email is sent, and take the whole campaign down in four moves.
 
-Built by Chintada Pavan Surya (lead) · Guna Sree Kimidi · Divya Pyla · Ramya Sri Pallati.
+Built by Chintada Pavan Surya (lead) · Divya Pyla · Ramya Sri Pallati.
 
 ---
 
