@@ -8,6 +8,7 @@ import { SYS_LABEL, type SysStatus, componentStatus, useStatus } from "../lib/st
 import { SystemIndicator } from "../components/StatusIndicator";
 import { ErrorState, StaleBar } from "../components/States";
 import { PageHeader } from "../components/Page";
+import { SystemDesign } from "../components/SystemDesign";
 
 // Hand-authored geometry. viewBox width 1000 so the text renders at 11.5px or larger at 1280x800.
 const W = 152, H = 72, GAP = 52, M = 16;
@@ -243,14 +244,7 @@ export function ArchitecturePage() {
       </div>
       <StepByStep />
       <Scaling />
-      <section className="panel panel-body" style={{ marginTop: 24 }} aria-labelledby="arch-design">
-        <h2 id="arch-design" className="t-section">System design and scaling</h2>
-        <p className="prose ink-2" style={{ marginTop: 8 }}>Solid boxes are built; dashed boxes are planned. ×N runs as many copies, ×1 runs as one.</p>
-        <a href="/system-design.png" target="_blank" rel="noreferrer">
-          <img src="/system-design.png" alt="QCertChain system design: CT source and ingest feed Redis streams; triage, confirm, enrich, campaign graph, interdiction, evidence and anchor workers; Postgres, EVM ledger and object storage; abuse report, takedown plan and honey-token alert actions"
-               style={{ display: "block", width: "100%", height: "auto", marginTop: 16, border: "1px solid var(--hairline)" }} />
-        </a>
-      </section>
+      <SystemDesign />
     </div>
   );
 }

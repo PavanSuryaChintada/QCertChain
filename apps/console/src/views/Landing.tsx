@@ -7,6 +7,7 @@ import { Drawer } from "../components/Drawer";
 import { HashDisplay } from "../components/HashDisplay";
 import { LandingIcon } from "../components/LandingIcons";
 import { PipelineDiagram } from "../components/PipelineDiagram";
+import { SystemDesign } from "../components/SystemDesign";
 import { AFTER, CONTRASTS, EVIDENCE, HERO, LIFELINE, LOG_ILLUSTRATION, OFFER, POSITIONING, ROADMAP, SECURITY, TIMING,
          TIMING_STEPS, type Item } from "../explain/landing";
 import { CT_TO_CANDIDATE, MEASURED, type MeasuredStep } from "../explain/measured";
@@ -581,6 +582,7 @@ export function LandingPage({ tourNote = false, signinNote = false }: { tourNote
             <Block id="evidence" title="How we collect evidence" contrast={CONTRASTS.evidence}
                    intro="Every confirmed domain comes with a bundle anyone can check, in six steps."><Steps items={EVIDENCE} chain /></Block>
             <section className="landing-block" aria-label="Pipeline"><PipelineDiagram /><Contrast c={CONTRASTS.pipeline} /></section>
+            <SystemDesign />
             <Block id="timing" title={TIMING.title} intro={TIMING.intro} contrast={CONTRASTS.timing}><Timing /></Block>
             <Block id="after" title="After a phishing domain is confirmed" contrast={CONTRASTS.after}><Steps items={AFTER} /></Block>
             <Block id="security" title="Security and isolation" contrast={CONTRASTS.security}>
