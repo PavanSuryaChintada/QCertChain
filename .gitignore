@@ -48,11 +48,6 @@ data/replay/
 # e2e run artifacts (screenshots, service logs)
 e2e/artifacts/
 
-# paper: the hand-over folder is rebuilt by `python -m paper.make_figures` (TIFF copies of paper/figures, 17 MB);
-# raw triage timing samples (4.5 MB; the summary is in paper/results/R8.json); personal zips of the folders
-paper/tif_results/
-paper/results/runs/triage_latency.json
-paper/*.zip
 /pack zip.zip
 
 # decoys: bait plaintext, attacker logs and ingest offsets (never commit; never bake into an image)
@@ -63,3 +58,14 @@ data/decoy/
 reports/coverage/
 .coverage*
 reports/lighthouse/
+
+# kept locally, not published: the paper, its figure build and event checklists
+paper/
+requirements-paper.txt
+docs/superpowers/plans/2026-12-04-paper-figures.md
+docs/superpowers/specs/2026-12-04-paper-figures-design.md
+docs/PHASE2_CHECKLIST.md
+reports/MORNING_CHECKLIST.md
+jupq submission/
+qcc-reorder/
+*.zip
