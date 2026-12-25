@@ -189,6 +189,6 @@
   legit_domains: [adityauniversity.in, aditya.ac.in]
   sector: other
 - name: AITAM
-  tokens: [aitam, aitamtekkali, adityatekkali]
+  tokens: [aitamtekkali, adityatekkali]
   legit_domains: [adityatekkali.edu.in]
   sector: other

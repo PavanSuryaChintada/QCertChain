@@ -20,7 +20,7 @@ const SIGNAL_TEXT: Record<string, string> = {
   cloaking: "Page changes with the visitor (cloaking)",
   scanner_traffic: "Decoy hits from known scanners (excluded)",
   clones_brand_page: "Copies the brand's real page",
-  credentials_sent_observed: "Honey-token login seen leaving for another site",
+  credentials_sent_observed: "Honey-token details we typed in were sent to another site",
   honeytoken_login_used: "Honey-token login was used",
   favicon_brand_match: "Uses the brand's own site icon",
   kit_dom_hash_match: "Same page build as a known phishing kit",
@@ -138,6 +138,28 @@ const CANARY_STATUS: Record<CanaryLogin["status"], string> = {
   minted: "being typed in", injected: "typed in and submitted", failed: "not typed in",
 };
 
+/** How one honey token became evidence, in the order it happened (owner request 2026-12-26). */
+function HowItWasDone({ k, name }: { k: CanaryLogin; name: string }) {
+  const sent = k.sent_to.length > 0;
+  return (
+    <ol className="t-meta" style={{ display: "grid", gap: 4, marginTop: 8, paddingLeft: 16, listStyle: "decimal" }} data-testid="honeytoken-steps" aria-label="How this honey token was done">
+      <li><strong>Made up.</strong> A unique fake person: a username and password, and for sign-up forms a name, an
+        <span className="mono"> @example.com</span> email and a phone number. Only a keyed hash is kept.</li>
+      <li><strong>Typed in once.</strong> Our headless browser opened <span className="mono">{name}</span>, opened its
+        login or registration form and submitted it at <span className="mono">{fmtDateTime(k.injected_at ?? k.minted_at)}</span>.</li>
+      <li><strong>Watched where it went.</strong> {sent
+        ? <>The page sent it to <span className="mono" style={{ overflowWrap: "anywhere" }}>{k.sent_to.join(", ")}</span>,
+            {" "}a server the brand does not own.</>
+        : "The page sent it nowhere we could see, so this is not evidence on its own."}</li>
+      <li><strong>Added to the proof.</strong> {sent
+        ? "The page was re-checked; this counts as one strong proof, and only beside a second one from the page itself. The record of what was sent is sealed in the evidence bundle (honeytoken_logins.json)."
+        : "Nothing was added to the proof."}</li>
+      <li><strong>Watched for use.</strong> If the attacker tries the fake login at our trap, or a bank asks us about
+        it, the use is listed below with its time and source.</li>
+    </ol>
+  );
+}
+
 /** P9: a unique fake login typed once into a confirmed page, on a person's request; then every use of it. */
 function HoneyTokens({ d }: { d: D }) {
   const toast = useToast();
@@ -189,10 +211,7 @@ function HoneyTokens({ d }: { d: D }) {
           {rows.map((k) => (
             <li key={k.id} style={{ paddingBottom: 8, borderBottom: "1px solid var(--hairline)" }}>
               <p className="t-data">{fmtDateTime(k.minted_at)}: {CANARY_STATUS[k.status]}</p>
-              {k.status === "injected" && (
-                <p className="t-meta">The page sent it to <span className="mono" style={{ overflowWrap: "anywhere" }}>
-                  {k.sent_to.join(", ") || "no address we could see"}</span></p>
-              )}
+              {k.status === "injected" && <HowItWasDone k={k} name={d.name} />}
               {k.error && <p className="t-meta">{k.error}</p>}
               {k.status === "injected" && (k.events.length === 0
                 ? <p className="t-meta">Not used yet.</p>

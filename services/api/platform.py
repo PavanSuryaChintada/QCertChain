@@ -47,6 +47,14 @@ def default_brand(category: str) -> str | None:
     return next((name for name, sector in brand_sectors().items() if sector == category), None)
 
 
+def has_drill_sites(brand: str) -> bool:
+    """The brand has real look-alikes the owner runs (data/drill_domains.txt): its organisation shows those, never a
+    seeded .example campaign beside them (owner request 2026-12-26)."""
+    from services.honeytoken.canary import drill_domains
+    from services.ingest.triage import triage
+    return any(triage(d).brand == brand for d in drill_domains())
+
+
 def seed_kwargs(slug: str, org_id: int, brand: str) -> dict:
     """A ~60-domain campaign imitating the brand. Documentation IPs offset per organisation (org1 uses 10+,
     org2 100+), so two organisations' demo infrastructure never looks shared by accident."""
@@ -72,7 +80,7 @@ def provision(c, ledger, slug: str, *, evidence_dir, signing_key_hex: str) -> di
     chain = "registered" if o.chain_address else provision_chain(c, ledger, slug, o.name)
     brand = o.demo_brand or default_brand(o.category)
     seeded = seed_and_queue(c, o.id, slug, brand, evidence_dir=evidence_dir, signing_key_hex=signing_key_hex) \
-        if brand else None
+        if brand and not has_drill_sites(brand) else None
     return {"chain": chain, "seeded": seeded}
 
 

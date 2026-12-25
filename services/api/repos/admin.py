@@ -71,7 +71,7 @@ def reset_demo(c: sa.Connection, *, evidence_dir: Path | str, signing_key_hex: s
     for oid, slug in repo_platform.created_orgs(c):
         o = repo_platform.org(c, slug)
         brand = o.demo_brand or platform.default_brand(o.category)
-        if brand:
+        if brand and not platform.has_drill_sites(brand):
             seeded[slug] = platform.seed_and_queue(c, oid, slug, brand, evidence_dir=evidence_dir,
                                                    signing_key_hex=signing_key_hex)
     return {"removed": removed, "seeded": seeded}
