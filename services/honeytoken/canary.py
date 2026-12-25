@@ -27,6 +27,17 @@ def secret() -> bytes | None:
     return None
 
 
+def drill_domains() -> frozenset[str]:
+    """Registrable domains the owner runs as drills (DRILL_DOMAINS_FILE). Read on every call: a short file."""
+    from services.config import ROOT
+    p = ROOT / SETTINGS.drill_domains_file
+    try:
+        lines = p.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return frozenset()
+    return frozenset(x.strip().lower() for x in lines if x.strip() and not x.lstrip().startswith("#"))
+
+
 def digest(key: bytes, value: str, *, username: bool = False) -> str:
     v = value.strip().lower() if username else value  # usernames are compared as banks do: trimmed, any case
     return hmac.new(key, v.encode(), hashlib.sha256).hexdigest()

@@ -278,6 +278,13 @@ async def confirm(domain: str, brand: Brand | None, *, known_kits: dict[str, str
         return ConfirmResult("candidate", 0.0, [Signal("rate_limited", "weak",
                              f"per-host rate limit on {host}; not fetched, retry later")], 0), None, \
             await enrich(domain, None)
+    from services.enrich import clone
+    clone_on = SETTINGS.clone_signal_strength != "off" and brand is not None
+    # the brand's own page for the same subdomain, fetched alongside (cached): did this page copy it?
+    # twice the page budget: a brand's real page is often a slow JS app, and it is fetched once per 6 h, not per look-alike
+    refs_task = asyncio.ensure_future(clone.references(domain, brand, lambda h: fetch(
+        h, timeout_s=2 * SETTINGS.confirm_timeout_s, user_agent=SETTINGS.user_agent, use_playwright=use_playwright))
+        if clone_on else _empty())
     got, e, variant = await asyncio.gather(
         fetch(domain, timeout_s=SETTINGS.confirm_timeout_s, user_agent=SETTINGS.user_agent,
               use_playwright=use_playwright),
@@ -286,14 +293,20 @@ async def confirm(domain: str, brand: Brand | None, *, known_kits: dict[str, str
         fetch(domain, timeout_s=SETTINGS.confirm_timeout_s, user_agent=SETTINGS.variant_user_agent,
               use_playwright=False, headers={"Referer": SETTINGS.variant_referer}) if variant_fetch else _none())
     if isinstance(got, RateLimited):
+        _drop(refs_task)
         return ConfirmResult("candidate", 0.0, [Signal("rate_limited", "weak",
                              f"per-host rate limit on {got.host}; not fetched, retry later")], 0), None, e
     primary = got
     if isinstance(got, Unreachable) and isinstance(variant, FetchedPage):
         got = variant  # P6: hidden from the headless browser, shown to the phone visitor: assess what victims see
     if isinstance(got, Unreachable):
+        _drop(refs_task)
         return ConfirmResult("unreachable", 0.0, [Signal("not_assessable", "weak",
                              f"could not fetch: {got.reason} — still a candidate")], 0), None, e
+    refs = await refs_task
+    if brand is not None and refs:  # a favicon the brand's live site serves is the brand's real favicon
+        live = {favicon_hash(r.favicon) for r in refs if r.favicon}
+        brand_favicons = {**brand_favicons, brand.name: brand_favicons.get(brand.name, set()) | live}
     e.dom_hash = kit_hash(got.html)
     e.favicon_hash = favicon_hash(got.favicon) if got.favicon else None
     e.js_hashes = js_bundle_hashes(got.scripts)
@@ -305,6 +318,14 @@ async def confirm(domain: str, brand: Brand | None, *, known_kits: dict[str, str
         e.errors.setdefault("screenshot", f"fetched via {got.via}; no screenshot")
     result = analyze_page(got, domain, brand, known_kits, brand_favicons, e.registered_at,
                           issuer or e.cert_issuer, now=now, signal_strengths=signal_strengths)
+    if (copy := clone.best_copy(got.html, refs)) and copy[1] >= clone.MODERATE_SHARE:
+        ref, share, n = copy
+        strength = SETTINGS.clone_signal_strength if share >= clone.STRONG_SHARE else "moderate"
+        result = with_signals(result, [Signal("clones_brand_page", strength,
+                                              f"{share:.0%} of the brand's real page ({ref.url}) appears in this page "
+                                              f"({n} of {len(ref.phrases)} phrases)", (f"reference:{ref.url}",))],
+                              {"clone.json": json.dumps({"reference": ref.url, "share": round(share, 4), "shared": n,
+                                                         "reference_phrases": len(ref.phrases)}, indent=1).encode()})
     if isinstance(variant, (FetchedPage, Unreachable)) and (diff := cloaking_diff(primary, variant)):
         result = with_signals(result, [Signal("cloaking", "moderate",
                                               "page changes with the visitor: " + "; ".join(
@@ -315,6 +336,16 @@ async def confirm(domain: str, brand: Brand | None, *, known_kits: dict[str, str
 
 async def _none() -> None:
     return None
+
+
+async def _empty() -> list:
+    return []
+
+
+def _drop(task: asyncio.Future) -> None:
+    """Not needed after all: let it finish in the background (its reference is cached for the next look-alike) and
+    collect its outcome, so an aborted page load never surfaces as an unretrieved exception."""
+    task.add_done_callback(lambda t: t.cancelled() or t.exception())
 
 
 def _view(p: FetchedPage | Unreachable) -> dict:

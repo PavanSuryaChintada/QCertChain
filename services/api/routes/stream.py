@@ -95,4 +95,7 @@ async def live_events(r, max_per_sec: int = 20, heartbeat_s: float = 5.0) -> Asy
 @router.get("/certs/live")
 async def certs_live(r=Depends(get_redis)):
     return StreamingResponse(live_events(r), media_type="text/event-stream",
-                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+                             # identity: GZipMiddleware leaves a response with an encoding alone. Gzipped, the stream
+                             # reached browsers (which ask for gzip) only in 64 KB blocks, i.e. never, at 20 events/s.
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no",
+                                      "Content-Encoding": "identity"})

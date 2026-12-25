@@ -26,6 +26,9 @@ export const categoryLabel = (c: string): string => CATEGORIES.find((x) => x.val
 export interface PublicOrg { slug: string; name: string; category: Category; demo_key: string | null }
 /** The home page's live panel (GET /certs/public, no key). Candidate names arrive masked by the server. */
 export interface PublicCert { name: string; ts: string }
+/** The home page's domain check (GET /lookup, no key). A candidate is "flagged by name, not verified". */
+export type Lookup = { domain: string; seen: false } | { domain: string; seen: true; status: "candidate" | "confirmed" | "dismissed";
+  first_seen: string; brand: string | null; confirmed_at: string | null };
 /** Active campaigns on the public feed (R3 §4): brand + scale only — never an organisation or a domain name. */
 export interface PublicCampaign { id: string; brands: string[]; domain_count: number; first_seen: string | null; last_seen: string | null }
 export interface PublicFeed {
@@ -96,8 +99,27 @@ export interface CandidateItem {
   id: number; name: string; etld1: string; status: DomainStatus; triage_score: number | null;
   brand_matched: string | null; confidence: number | null; campaign_id: string | null; first_seen: string; source: Source;
   triage_reasons: TriageReasons | null;
+  /** Scheduled re-check: up, down, or never re-checked (null). Recorded beside the verdict, never instead of it. */
+  site_up?: boolean | null; site_checked_at?: string | null; site_down_since?: string | null;
+  /** The owner's own drill site (verified by the owner, not by the crawler). */
+  drill?: boolean;
 }
-export interface CandidateCounts { all: number; candidate: number; confirmed: number; dismissed: number; unreachable: number }
+export interface CandidateCounts {
+  all: number; candidate: number; confirmed: number; dismissed: number; unreachable: number;
+  candidates_last_hour?: number; confirmed_last_hour?: number; site_down?: number; rechecked_today?: number; drill?: number;
+  /** The brands this organisation watches; null = every brand. */
+  brands?: string[] | null;
+}
+/** A report handed to the SIMULATED abuse desk. Nothing was sent anywhere. */
+export interface Complaint {
+  ticket_id: string; simulated: true; bundle_id: string; domain_id: number; name: string; domain_status: DomainStatus;
+  recipient: string | null; filed_at: string; status: string; label: string;
+  timeline: { key: string; label: string; at: string }[]; site_up: boolean | null; site_checked_at: string | null;
+}
+export interface AlertItem {
+  kind: "confirmed" | "site_down" | "new_candidate" | "page_changed" | "complaint";
+  at: string; domain_id: number | null; name: string; text: string;
+}
 /** drop: where the credential goes (Telegram bot, host + path), the campaign key (P3). */
 export interface Signal { name: string; strength: "strong" | "moderate" | "weak"; detail: string; artifacts?: string[]; detector?: string | null; drop?: string | null }
 export interface Enrichment {
@@ -117,6 +139,9 @@ export interface DomainDetail {
   platform?: { platform: string; resource_id: string; abuse_route: string } | null;
   /** P5: the signed snapshot taken on the first look, kept even if the site goes offline later. */
   first_sighting?: { root: string; collected_at: string | null; partial: boolean; artifacts: string[] } | null;
+  /** an owner's drill domain: a candidate may be fed a honey token */
+  honeytoken_drill?: boolean;
+  site_up?: boolean | null; site_checked_at?: string | null; site_down_since?: string | null;
 }
 
 // ---------- site monitor (P4) ----------
@@ -409,6 +434,7 @@ export function qs(params: Record<string, string | number | boolean | null | und
 export const api = {
   publicOrgs: (signal?: AbortSignal) => get<PublicOrg[]>("/orgs/public", signal),
   publicCerts: (signal?: AbortSignal) => get<PublicFeed>("/certs/public", signal),
+  lookup: (domain: string, signal?: AbortSignal) => get<Lookup>(`/lookup${qs({ domain })}`, signal),
   superLogin: (email: string, password: string) => post<Session>("/auth/superadmin/login", { email, password }),
   logout: () => post<void>("/auth/logout"),
   superOrgs: (signal?: AbortSignal) => get<SuperOrg[]>("/superadmin/orgs", signal),
@@ -424,9 +450,14 @@ export const api = {
   metrics: (signal?: AbortSignal) => get<Metrics>("/metrics", signal),
   metricsReport: (signal?: AbortSignal) => get<MetricsReport>("/metrics/report", signal),
 
-  candidates: (p: { status?: string; min_score?: number; sector?: string; brand?: string; limit?: number; cursor?: string | null }, signal?: AbortSignal) =>
+  candidates: (p: { status?: string; min_score?: number; sector?: string; brand?: string; q?: string; site?: "up" | "down";
+                    limit?: number; cursor?: string | null }, signal?: AbortSignal) =>
     get<Page<CandidateItem>>(`/candidates${qs(p)}`, signal),
-  candidateCounts: (brand?: string, signal?: AbortSignal) => get<CandidateCounts>(`/candidates/counts${qs({ brand })}`, signal),
+  candidateCounts: (brand?: string, signal?: AbortSignal, q?: string) =>
+    get<CandidateCounts>(`/candidates/counts${qs({ brand, q: q || undefined })}`, signal),
+  complaints: (signal?: AbortSignal) => get<Complaint[]>("/complaints", signal),
+  fileComplaint: (bundleId: string) => post<Complaint>(`/evidence/${encodeURIComponent(bundleId)}/complaint`),
+  alerts: (since: string | null, signal?: AbortSignal) => get<AlertItem[]>(`/alerts${qs({ since: since ?? undefined })}`, signal),
   domain: (id: number, signal?: AbortSignal) => get<DomainDetail>(`/domains/${id}`, signal),
   reconfirm: (id: number) => post<Queued>(`/domains/${id}/confirm`),
 

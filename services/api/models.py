@@ -40,6 +40,12 @@ class CandidateCounts(BaseModel):
     confirmed: int
     dismissed: int
     unreachable: int
+    candidates_last_hour: int = 0
+    confirmed_last_hour: int = 0
+    site_down: int = 0         # re-checked and found offline (a verdict is kept, never replaced)
+    rechecked_today: int = 0   # liveness re-checks in the last 24 h
+    drill: int = 0             # the owner's own drill sites (data/drill_domains.txt)
+    brands: list[str] | None = None  # the brands this organisation watches; None = every brand
 
 
 # ---- stream ----------------------------------------------------------------------------------------
@@ -75,6 +81,10 @@ class CandidateItem(BaseModel):
     first_seen: datetime
     source: Source
     triage_reasons: dict | None = None  # {score, provenance, threshold, reasons: [{feature, value, contribution}]}
+    site_up: bool | None = None             # last scheduled re-check: up, down, or never re-checked
+    site_checked_at: datetime | None = None
+    site_down_since: datetime | None = None
+    drill: bool = False                     # an owner-verified drill site (data/drill_domains.txt)
 
 
 class Reason(BaseModel):
@@ -153,6 +163,10 @@ class DomainDetail(BaseModel):
     case_token_tx: str | None = None
     platform: PlatformOut | None = None            # P2: a resource on a hosting platform: the takedown target
     first_sighting: FirstSightingOut | None = None  # P5: what was there on the first look (on disk, signed)
+    honeytoken_drill: bool = False  # P9: an owner's drill domain, where a candidate may be fed a honey token
+    site_up: bool | None = None     # scheduled re-check (services/enrich/recheck.py); beside the verdict, never instead
+    site_checked_at: datetime | None = None
+    site_down_since: datetime | None = None
 
 
 class MonitorAlert(BaseModel):
@@ -452,3 +466,35 @@ class SeedRequest(BaseModel):
     nameservers: int = Field(4, ge=1, le=50)
     registrars: int = Field(3, ge=1, le=26)
     brands: list[str] = ["ICICI Bank"]
+
+
+# ---- complaints (simulated abuse desk) and in-app alerts, 2026-12-25 ---------------------------------------------
+class ComplaintStep(BaseModel):
+    key: str
+    label: str
+    at: datetime
+
+
+class ComplaintOut(BaseModel):
+    """A report handed to the SIMULATED abuse desk (services/complaints/desk.py). Nothing was sent anywhere."""
+    ticket_id: str
+    simulated: Literal[True] = True
+    bundle_id: str
+    domain_id: int
+    name: str
+    domain_status: DomainStatus
+    recipient: str | None
+    filed_at: datetime
+    status: str
+    label: str
+    timeline: list[ComplaintStep]
+    site_up: bool | None = None
+    site_checked_at: datetime | None = None
+
+
+class AlertOut(BaseModel):
+    kind: Literal["confirmed", "site_down", "new_candidate", "page_changed", "complaint"]
+    at: datetime
+    domain_id: int | None = None
+    name: str
+    text: str

@@ -4,6 +4,8 @@ import { apiFetch } from "./api";
 export interface LiveCert {
   ts: string; name: string; etld1: string; score: number; is_candidate: boolean;
   domain_id: number | null; issuer: string | null; source: string;
+  /** The brand the name imitates (triage), when it matched one. */
+  brand?: string | null;
 }
 
 type Options<T> = { maxPerSec: number; cap: number; keep?: (x: T) => boolean };

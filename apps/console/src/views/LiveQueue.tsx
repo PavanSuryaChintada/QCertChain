@@ -7,6 +7,7 @@ import { POLL_MS, useLiveQuery } from "../lib/viewState";
 import { domainSeverity, useStatus } from "../lib/status";
 import { Table, type Column } from "../components/Table";
 import { SegmentedControl } from "../components/SegmentedControl";
+import { Dropdown } from "../components/Dropdown";
 import { StatusIndicator } from "../components/StatusIndicator";
 import { ScoreBreakdown, featureText } from "../components/ScoreBreakdown";
 import { SkeletonRows, ViewStateView } from "../components/States";
@@ -45,10 +46,58 @@ function SignalsCell({ r }: { r: CandidateItem }) {
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
+/** The name, plus what a re-check or the owner said: never colour on a candidate, only words (DESIGN §2). */
+export function DomainCell({ r }: { r: Pick<CandidateItem, "name" | "drill" | "site_up"> }) {
+  return (
+    <span style={{ display: "flex", gap: 8, alignItems: "center", minWidth: 0, maxWidth: "100%" }}>
+      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{r.name}</span>
+      {r.drill && <span className="tag tag-drill" style={{ fontFamily: "var(--font-sans)", flexShrink: 0 }}
+                        title="Your own drill site: verified by you, not by the crawler">Drill</span>}
+      {r.site_up === false && <span className="tag tag-down" style={{ fontFamily: "var(--font-sans)", flexShrink: 0 }}>Offline</span>}
+    </span>
+  );
+}
+
+type Site = "any" | "up" | "down";
+type MinScore = "any" | "0.5" | "0.65" | "0.8";
+
+/** Search box + filters, kept in the URL (the header search links here with ?q=). Typing waits 300 ms. */
+function QueueFilters({ q, site, min, onChange }: { q: string; site: Site; min: MinScore;
+                                                 onChange: (k: "q" | "site" | "min", v: string) => void }) {
+  const [text, setText] = useState(q);
+  useEffect(() => setText(q), [q]);
+  useEffect(() => {
+    if (text === q) return;
+    const t = setTimeout(() => onChange("q", text.trim()), 300);
+    return () => clearTimeout(t);
+  }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
+  const any = q || site !== "any" || min !== "any";
+  return (
+    <div className="filters" role="search">
+      <div className="field" style={{ flex: "1 1 240px" }}>
+        <label htmlFor="queue-q" className="t-label">Search</label>
+        <input id="queue-q" className="input" type="search" value={text} placeholder="Part of a domain name, e.g. aditya or sbi-"
+               autoComplete="off" spellCheck={false} onChange={(e) => setText(e.target.value)} />
+      </div>
+      <div className="field">
+        <Dropdown<Site> label="Site at last re-check" value={site} onChange={(v) => onChange("site", v)}
+                        options={[{ value: "any", label: "Any" }, { value: "up", label: "Online" }, { value: "down", label: "Offline" }]} />
+      </div>
+      <div className="field">
+        <Dropdown<MinScore> label="Name score" value={min} onChange={(v) => onChange("min", v)}
+                            options={[{ value: "any", label: "Any" }, { value: "0.5", label: "0.50 and up" },
+                                      { value: "0.65", label: "0.65 and up" }, { value: "0.8", label: "0.80 and up" }]} />
+      </div>
+      {any && <Button size="sm" variant="ghost" onClick={() => { setText(""); onChange("q", ""); onChange("site", "any"); onChange("min", "any"); }}>Clear filters</Button>}
+    </div>
+  );
+}
+
 function makeColumns(t: T): Column<CandidateItem>[] {
   return [
     { key: "time", header: t("col.time"), width: 88, mono: true, render: (r) => fmtTime(r.first_seen), title: (r) => r.first_seen },
-    { key: "domain", header: t("col.domain"), mono: true, render: (r) => r.name, title: (r) => r.name },
+    { key: "domain", header: t("col.domain"), mono: true, render: (r) => <DomainCell r={r} />,
+      title: (r) => r.name + (r.drill ? " · drill site, owner verified" : "") + (r.site_up === false ? " · offline at the last re-check" : "") },
     { key: "brand", header: t("col.brand"), width: 112, render: (r) => r.brand_matched ?? <span className="ink-3">None</span>, title: (r) => r.brand_matched ?? "" },
     { key: "score", header: t("col.triageScore"), width: 96, align: "right", render: (r) => <ScoreBreakdown score={r.triage_score} reasons={r.triage_reasons} domainId={r.id} /> },
     { key: "signals", header: t("col.signals"), width: 152, render: (r) => <SignalsCell r={r} /> },
@@ -119,24 +168,34 @@ export function LiveQueuePage() {
   // An org with its own brand (demo_brand) sees only its brand's candidates by default — not the whole CT firehose.
   const brand = params.get("brand") ?? sys?.org.brand ?? undefined;
   const domainId = params.get("domain");
+  const search = params.get("q") ?? "";
+  const site = (["up", "down"].includes(params.get("site") ?? "") ? params.get("site") : "any") as Site;
+  const min = (["0.5", "0.65", "0.8"].includes(params.get("min") ?? "") ? params.get("min") : "any") as MinScore;
+  const extraQ = { q: search || undefined, site: site === "any" ? undefined : site, min_score: min === "any" ? undefined : Number(min) } as const;
+  const viewKey = `${filter}|${search}|${site}|${min}`;
+  const setParam = (k: "q" | "site" | "min", v: string) => setParams((p) => {
+    const next = new URLSearchParams(p);
+    if (!v || v === "any") next.delete(k); else next.set(k, v);
+    return next;
+  }, { replace: true });
   const [pointerIn, setPointerIn] = useState(false);
-  const [older, setOlder] = useState<{ rows: CandidateItem[]; cursor: string | null; filter: Filter } | null>(null);
+  const [older, setOlder] = useState<{ rows: CandidateItem[]; cursor: string | null; filter: string } | null>(null);
 
   const q = useLiveQuery<Page<CandidateItem>>({
-    queryKey: ["candidates", filter, sector, brand ?? ""],
-    queryFn: (s) => api.candidates({ status: filter === "all" ? undefined : filter, sector: sector === "all" ? undefined : sector, brand, limit: 200 }, s),
+    queryKey: ["candidates", filter, sector, brand ?? "", search, site, min],
+    queryFn: (s) => api.candidates({ status: filter === "all" ? undefined : filter, sector: sector === "all" ? undefined : sector, brand, limit: 200, ...extraQ }, s),
     poll: POLL_MS,
     keepPrevious: true,
   });
   // Counts change slowly; polled at a third of the rate to stay well inside the request budget.
-  const counts = useLiveQuery<CandidateCounts>({ queryKey: ["candidate-counts", brand ?? ""], queryFn: (s) => api.candidateCounts(brand, s), poll: 15000, isEmpty: () => false });
+  const counts = useLiveQuery<CandidateCounts>({ queryKey: ["candidate-counts", brand ?? "", search], queryFn: (s) => api.candidateCounts(brand, s, search), poll: 15000, isEmpty: () => false });
 
   const incoming = q.query.isPlaceholderData ? undefined : q.data?.items;
-  const held = useHeldRows(incoming, pointerIn || domainId !== null, filter);
-  const extra = older && older.filter === filter ? older.rows : [];
+  const held = useHeldRows(incoming, pointerIn || domainId !== null, viewKey);
+  const extra = older && older.filter === viewKey ? older.rows : [];
   const ids = new Set(held.shown.map((r) => r.id));
   const rows = [...held.shown, ...extra.filter((r) => !ids.has(r.id))];
-  const nextCursor = older && older.filter === filter ? older.cursor : q.data?.next_cursor ?? null;
+  const nextCursor = older && older.filter === viewKey ? older.cursor : q.data?.next_cursor ?? null;
 
   // Confirmed view: group by campaign so one operator's linked domains sit together. Rows sharing a # are the
   // same campaign (shared hosting, nameservers, kit); the # opens that campaign's graph.
@@ -170,8 +229,8 @@ export function LiveQueuePage() {
   const loadOlder = async () => {
     if (!nextCursor) return;
     try {
-      const p = await api.candidates({ status: filter === "all" ? undefined : filter, sector: sector === "all" ? undefined : sector, brand, limit: 200, cursor: nextCursor });
-      setOlder({ rows: [...extra, ...p.items], cursor: p.next_cursor, filter });
+      const p = await api.candidates({ status: filter === "all" ? undefined : filter, sector: sector === "all" ? undefined : sector, brand, limit: 200, cursor: nextCursor, ...extraQ });
+      setOlder({ rows: [...extra, ...p.items], cursor: p.next_cursor, filter: viewKey });
     } catch {
       toast("Could not load older rows. The API did not answer; try again in a moment.");
     }
@@ -223,6 +282,7 @@ export function LiveQueuePage() {
           /></div>
         </div>}
       />
+      <QueueFilters q={search} site={site} min={min} onChange={setParam} />
       {held.newCount > 0 && (
         <button type="button" className="btn btn-ghost" onClick={held.applyPending}
                 style={{ width: "100%", justifyContent: "flex-start", background: "var(--action-weak)", marginBottom: 8 }}>
@@ -234,7 +294,9 @@ export function LiveQueuePage() {
         what="the live queue"
         onRetry={() => q.query.refetch()}
         skeleton={<SkeletonRows columns={columns.map((x) => x.width)} rows={25} density="compact" />}
-        empty={filter === "all"
+        empty={search || site !== "any" || min !== "any"
+          ? "No domains match these filters. Clear the search or a filter to see more."
+          : filter === "all"
           ? "No domains yet. Candidates appear here as the certificate stream is triaged; if the stream is down, System health says why."
           : `No ${sentence(filter).toLowerCase()} domains yet.`}
       >
@@ -272,7 +334,7 @@ export function LiveQueuePage() {
           </>
         )}
       </ViewStateView>
-      <StreamRail onOpen={open} />
+      <StreamRail onOpen={open} brands={counts.data?.brands} />
     </div>
   );
 }

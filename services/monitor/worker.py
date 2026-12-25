@@ -56,12 +56,19 @@ async def run_once() -> int:
     return total
 
 
-async def main() -> None:
+async def watch_brand_pages() -> None:
     while True:
         t0 = time.monotonic()
         n = await run_once()
         print(f"monitor: round done, {n} new alert(s) in {time.monotonic() - t0:.0f} s", flush=True)
         await asyncio.sleep(SETTINGS.monitor_interval_s)
+
+
+async def main() -> None:
+    """The brand's own pages every 6 h, and the scheduled re-check of look-alikes every 10 min (enrich/recheck.py)."""
+    import redis.asyncio as aioredis
+    from services.enrich import recheck
+    await asyncio.gather(watch_brand_pages(), recheck.loop(aioredis.from_url(SETTINGS.redis_url)))
 
 
 if __name__ == "__main__":

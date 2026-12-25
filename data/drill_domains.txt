@@ -1,0 +1,4 @@
+# Drill domains: registrable domains the project owner registered and runs as lookalike drills (finish plan D10).
+# Only for these may a person feed a honey-token login to a CANDIDATE page; anywhere else the page must be confirmed.
+# One registrable domain per line.
+adityauniversty.in

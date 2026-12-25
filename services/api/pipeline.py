@@ -32,7 +32,7 @@ def _dump(v) -> bytes:
 
 # Evidence files a non-page signal may add (services/enrich/deception.py). Each is one more leaf under the same
 # Merkle rule; the existing artifacts are never replaced.
-EXTRA_ARTIFACTS = ("decoy_events.json", "honeytoken_events.json", "cloaking.json")
+EXTRA_ARTIFACTS = ("decoy_events.json", "honeytoken_events.json", "cloaking.json", "honeytoken_logins.json", "clone.json")
 
 
 def evidence_artifacts(page: FetchedPage | None, e: Enrichment, *, source: str,

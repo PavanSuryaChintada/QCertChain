@@ -11,7 +11,7 @@ import { AFTER, CONTRASTS, EVIDENCE, HERO, LIFELINE, LOG_ILLUSTRATION, OFFER, PO
          TIMING_STEPS, type Item } from "../explain/landing";
 import { CT_TO_CANDIDATE, MEASURED, type MeasuredStep } from "../explain/measured";
 import { HelpButton } from "../help/HelpPanel";
-import { api, CATEGORIES, toApiError, type PublicFeed, type PublicOrg } from "../lib/api";
+import { api, CATEGORIES, toApiError, type Lookup, type PublicFeed, type PublicOrg } from "../lib/api";
 import { setKey } from "../lib/auth";
 
 const OFFER_ICONS = ["watch", "confirm", "campaign", "target", "seal", "network", "key"];
@@ -41,24 +41,83 @@ function HeroStats() {
   return f ? <Totals feed={f} /> : null;
 }
 
+/** "Is this link safe?" for anyone: the domain's record, if we have one. A name match is never called phishing. */
+export function HeroLookup() {
+  const [text, setText] = useState("");
+  const [res, setRes] = useState<{ kind: "ok"; r: Lookup } | { kind: "err"; msg: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!text.trim()) return;
+    setBusy(true);
+    try {
+      setRes({ kind: "ok", r: await api.lookup(text.trim()) });
+    } catch (err) {
+      const a = toApiError(err);
+      setRes({ kind: "err", msg: a.status === 0 ? "The checker is offline right now. Try again later."
+        : a.status === 429 ? "Too many checks from here. Wait a minute." : a.problem.detail || "That did not look like a domain name." });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const date = (s: string | null) => (s ? new Date(s).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "");
+  return (
+    <div>
+      <form className="hero-search" role="search" onSubmit={submit}>
+        <label htmlFor="hero-q" className="sr-only">Check a domain or link</label>
+        <input id="hero-q" className="input" type="search" placeholder="Check a link, e.g. sbi-kyc-update.in" value={text}
+               autoComplete="off" spellCheck={false} onChange={(e) => setText(e.target.value)} />
+        <Button type="submit" disabled={busy || !text.trim()}>Check</Button>
+      </form>
+      {res && (
+        <div className="hero-lookup" role="status" data-testid="lookup-result">
+          {res.kind === "err" ? res.msg
+            : !res.r.seen ? <><strong className="mono">{res.r.domain}</strong>: not in our records. We have not seen a certificate for it. That alone does not make it safe.</>
+            : res.r.status === "confirmed" ? <><strong className="mono">{res.r.domain}</strong>: confirmed phishing{res.r.brand ? `, imitating ${res.r.brand}` : ""}. Verified on page evidence{res.r.confirmed_at ? ` on ${date(res.r.confirmed_at)}` : ""}. Do not enter any details there.</>
+            : res.r.status === "dismissed" ? <><strong className="mono">{res.r.domain}</strong>: checked, no phishing found on its page.</>
+            : <><strong className="mono">{res.r.domain}</strong>: flagged by name, not verified. The name looks like a brand's; its page has not shown proof of phishing. First seen {date(res.r.first_seen)}.</>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+type LogView = "all" | "passed" | "candidates" | "campaigns";
+
 function LiveLog({ feed }: { feed: PublicFeed }) {
   const mode = feed.mode === "replay" ? "Replay" : "Live";
+  const [view, setView] = useState<LogView>("all");
+  const [needle, setNeedle] = useState("");
+  const has = (s: string) => !needle.trim() || s.toLowerCase().includes(needle.trim().toLowerCase());
+  const recent = view === "all" || view === "passed" ? feed.recent.filter((r) => has(r.name)) : [];
+  const candidates = view === "all" || view === "candidates" ? feed.candidates.filter((r) => has(r.name)) : [];
+  const campaigns = view === "all" || view === "campaigns" ? (feed.campaigns ?? []).filter((c) => has(c.brands.join(" "))) : [];
   return (
     <figure className="ct-log ct-live" aria-label={`${mode}: certificates as they are logged, and the decision on each`}>
       <p className="ct-log-head"><span className="ct-mode">{mode}</span> Certificate Transparency log</p>
+      <div className="ct-filter">
+        <label htmlFor="ct-needle" className="sr-only">Filter the log</label>
+        <input id="ct-needle" type="search" placeholder="Filter the log" value={needle} onChange={(e) => setNeedle(e.target.value)} />
+        <div role="group" aria-label="Show">
+          {(["all", "passed", "candidates", "campaigns"] as const).map((v) => (
+            <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>{v === "all" ? "All" : v[0].toUpperCase() + v.slice(1)}</button>
+          ))}
+        </div>
+      </div>
+      {recent.length + candidates.length + campaigns.length === 0 && <p className="ct-log-sub" style={{ paddingBottom: 8 }}>Nothing in the last few seconds matches. The log keeps moving.</p>}
       <ol className="ct-log-rows">
-        {feed.recent.map((r, i) => (
+        {recent.map((r, i) => (
           <li key={r.name + r.ts} className="ct-row ct-passed" style={{ "--i": i } as CSSProperties}>
             <span className="ct-name">{r.name}</span>
             <span className="ct-chip ct-chip-passed">passed</span>
           </li>
         ))}
       </ol>
-      {feed.candidates.length > 0 && (
+      {candidates.length > 0 && (
         <>
           <p className="ct-log-sub">Latest candidates</p>
           <ol className="ct-log-rows">
-            {feed.candidates.map((r, i) => (
+            {candidates.map((r, i) => (
               <li key={r.name + r.ts} className="ct-row ct-candidate" style={{ "--i": i } as CSSProperties}>
                 <span className="ct-name">{r.name}</span>
                 <span className="ct-chip ct-chip-candidate">candidate</span>
@@ -68,11 +127,11 @@ function LiveLog({ feed }: { feed: PublicFeed }) {
           </ol>
         </>
       )}
-      {feed.campaigns && feed.campaigns.length > 0 && (
+      {campaigns.length > 0 && (
         <>
           <p className="ct-log-sub">Active campaigns</p>
           <ol className="ct-log-rows">
-            {feed.campaigns.slice(0, 5).map((c, i) => (
+            {campaigns.slice(0, 5).map((c, i) => (
               <li key={c.id} className="ct-row ct-confirmed" style={{ "--i": i } as CSSProperties}>
                 <span className="ct-name">{c.brands.join(", ") || "unattributed"}</span>
                 <span className="ct-chip ct-chip-confirmed">{c.domain_count} domains</span>
@@ -497,6 +556,7 @@ export function LandingPage({ tourNote = false, signinNote = false }: { tourNote
                 <Link to="/technical" className="hero-link">Read the technical approach</Link>
                 <Link to="/tour" className="hero-link">Take the guided tour</Link>
               </div>
+              <HeroLookup />
             </div>
             <CertificateLog />
           </div>

@@ -1,4 +1,8 @@
-import { Link, useLocation } from "react-router-dom";
+import { useState, type FormEvent } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { AlertsBell } from "./Alerts";
+import { api, type CandidateCounts } from "../lib/api";
+import { POLL_MS, useLiveQuery } from "../lib/viewState";
 import { fmtInt, fmtNum } from "../lib/format";
 import { SYS_LABEL, useStatus, worstStatus } from "../lib/status";
 import { SystemIndicator } from "../components/StatusIndicator";
@@ -9,8 +13,26 @@ import { LanguageSwitcher } from "../components/LanguageSwitcher";
 const SECTION: Record<string, string> = {
   architecture: "Architecture", queue: "Live queue", campaigns: "Campaigns", evidence: "Evidence", email: "Email analyzer",
   ledger: "Ledger", metrics: "Metrics", health: "System health", ops: "Ops log", technical: "Technical approach",
-  tour: "How it works", scalability: "Scalability",
+  tour: "How it works", scalability: "Scalability", complaints: "Complaints", monitor: "Site monitor",
 };
+
+/** On every page: find a domain among this organisation's look-alikes. Opens the live queue filtered by the text. */
+export function DomainSearch() {
+  const nav = useNavigate();
+  const [q, setQ] = useState("");
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const t = q.trim();
+    nav(t ? `/queue?status=all&q=${encodeURIComponent(t)}` : "/queue");
+  };
+  return (
+    <form role="search" onSubmit={submit} className="hdr-search">
+      <label htmlFor="hdr-q" className="sr-only">Search domains</label>
+      <input id="hdr-q" className="input" type="search" placeholder="Search domains" value={q} autoComplete="off"
+             spellCheck={false} onChange={(e) => setQ(e.target.value)} />
+    </form>
+  );
+}
 
 export function Breadcrumb() {
   const { pathname } = useLocation();
@@ -45,16 +67,17 @@ function Stat({ label, children, title }: { label: string; children: React.React
   );
 }
 
-const KEY_KIND = { org: "org", demo: "demo", admin: "admin", superadmin: "superadmin" } as const;
-
 export function Header() {
   const { data, state } = useStatus();
+  const counts = useLiveQuery<CandidateCounts>({ queryKey: ["candidate-counts", "", ""], queryFn: (s) => api.candidateCounts(undefined, s),
+                                                 poll: POLL_MS, isEmpty: () => false, enabled: !!data });
   const worst = worstStatus(data);
   const failedReq = state.kind === "error" || (state.kind === "data" && state.staleSince !== null);
   return (
     <header className="topbar">
       <Breadcrumb />
-      <div style={{ marginLeft: "auto", display: "flex", gap: 24, alignItems: "center", flexShrink: 0, paddingLeft: 24 }}>
+      <DomainSearch />
+      <div className="hdr-right">
         <Stat label="Ingest" title={data ? `Stream ${data.stream.mode}, ${data.stream.connection}` : undefined}>
           {data ? `${fmtNum(data.stream.certs_per_sec, data.stream.certs_per_sec < 10 ? 1 : 0)} certs/s` : "–"}
           {data?.stream.mode === "replay" && (
@@ -65,15 +88,14 @@ export function Header() {
             </span>
           )}
         </Stat>
-        <Stat label="Candidate queue" title="Candidates waiting for page confirmation">
-          {data ? fmtInt(data.metrics.domains_candidate) : "–"}
+        <Stat label="Suspicious names" title="Look-alikes of your brands waiting for page evidence">
+          {counts.data ? fmtInt(counts.data.candidate) : "–"}
         </Stat>
         <Link to="/health" style={{ textDecoration: "none", color: "inherit" }} title="Open system health">
           <SystemIndicator status={failedReq ? "failed" : worst}
                            label={failedReq ? "Status unavailable" : worst === "ok" ? "All systems ok" : SYS_LABEL[worst]} />
         </Link>
-        <Stat label="Region">{data?.health.regions.api ?? "–"}</Stat>
-        <Stat label="Key">{data ? KEY_KIND[data.key_kind] ?? data.key_kind : "–"}</Stat>
+        <AlertsBell />
         <LanguageSwitcher />
         <HelpButton />
       </div>

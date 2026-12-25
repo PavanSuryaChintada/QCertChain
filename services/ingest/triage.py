@@ -108,7 +108,8 @@ def triage(name: str, issuer: str | None = None, san_count: int = 1) -> TriageRe
     if any(r.feature in BRAND_REASONS for r in reasons):
         # P7: look-alike characters (Unicode, or ASCII like sb1 -> sbi); the raw name stays in `name`, the folded form here
         if not name.isascii() or any(r.feature == "skeleton_exact" for r in reasons):
-            reasons.append(Reason("normalized", skeleton(name), 0.0))
+            from services.ingest.certparse import normalize_name  # punycode -> Unicode first, then fold
+            reasons.append(Reason("normalized", skeleton(normalize_name(name) or name), 0.0))
         if plat := platform_resource(name):
             reasons.append(Reason("platform_hosted", ":".join(plat), 0.0))  # P2: target the resource, not the host
     score = round(sum(r.contribution for r in reasons), 6)

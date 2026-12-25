@@ -4,21 +4,23 @@ import { useStatus } from "../lib/status";
 import { useT } from "../lib/i18n";
 import { Button } from "../components/Button";
 
+/** Daily work first; the pages that explain the system after, under their own heading. */
 export const NAV = [
-  { to: "/", label: "Dashboard", tkey: "nav.dashboard", end: true },
-  { to: "/architecture", label: "Architecture", tkey: "nav.overview" },
-  { to: "/tour", label: "How it works", tkey: "nav.tour" },
-  { to: "/technical", label: "Technical approach", tkey: "nav.technical" },
-  { to: "/scalability", label: "Scalability", tkey: "nav.scalability" },
-  { to: "/queue", label: "Live queue", tkey: "nav.queue" },
-  { to: "/campaigns", label: "Campaigns", tkey: "nav.campaigns" },
-  { to: "/monitor", label: "Site monitor", tkey: "nav.monitor" },
-  { to: "/evidence", label: "Evidence", tkey: "nav.evidence" },
-  { to: "/email", label: "Email analyzer", tkey: "nav.email" },
-  { to: "/ledger", label: "Ledger", tkey: "nav.ledger" },
-  { to: "/metrics", label: "Metrics", tkey: "nav.metrics" },
-  { to: "/health", label: "System health", tkey: "nav.health" },
-  { to: "/ops", label: "Ops log", tkey: "nav.ops" },
+  { to: "/", label: "Dashboard", tkey: "nav.dashboard", end: true, group: "work" },
+  { to: "/queue", label: "Live queue", tkey: "nav.queue", group: "work" },
+  { to: "/campaigns", label: "Campaigns", tkey: "nav.campaigns", group: "work" },
+  { to: "/evidence", label: "Evidence", tkey: "nav.evidence", group: "work" },
+  { to: "/complaints", label: "Complaints", tkey: "nav.complaints", group: "work" },
+  { to: "/monitor", label: "Site monitor", tkey: "nav.monitor", group: "work" },
+  { to: "/email", label: "Email analyzer", tkey: "nav.email", group: "work" },
+  { to: "/architecture", label: "Architecture", tkey: "nav.overview", group: "about" },
+  { to: "/tour", label: "How it works", tkey: "nav.tour", group: "about" },
+  { to: "/technical", label: "Technical approach", tkey: "nav.technical", group: "about" },
+  { to: "/scalability", label: "Scalability", tkey: "nav.scalability", group: "about" },
+  { to: "/ledger", label: "Ledger", tkey: "nav.ledger", group: "about" },
+  { to: "/metrics", label: "Metrics", tkey: "nav.metrics", group: "about" },
+  { to: "/health", label: "System health", tkey: "nav.health", group: "about" },
+  { to: "/ops", label: "Ops log", tkey: "nav.ops", group: "about" },
 ];
 
 const KEY_KIND = { org: "Organisation key", demo: "Demo key (read-only)", admin: "Admin key", superadmin: "Super admin session" } as const;
@@ -52,9 +54,14 @@ export function LeftRail() {
   return (
     <aside className="rail">
       <OrgIndicator />
-      <nav aria-label="Pages" style={{ paddingTop: 8 }}>
-        {NAV.map((n) => (
-          <NavLink key={n.to} to={n.to} end={n.end} className="nav-link">{t(n.tkey)}</NavLink>
+      <nav aria-label="Pages" style={{ paddingBottom: 8 }}>
+        {NAV.map((n, i) => (
+          <div key={n.to} style={{ display: "contents" }}>
+            {(i === 0 || NAV[i - 1].group !== n.group) && (
+              <p className="t-label nav-group">{t(n.group === "work" ? "nav.groupWork" : "nav.groupAbout")}</p>
+            )}
+            <NavLink to={n.to} end={n.end} className="nav-link">{t(n.tkey)}</NavLink>
+          </div>
         ))}
       </nav>
       <p className="t-meta" style={{ marginTop: "auto", padding: 16 }}>QCertChain</p>

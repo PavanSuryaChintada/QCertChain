@@ -25,6 +25,8 @@ DETECTORS: dict[str, dict[str, str]] = {
     "decoy_probe": {"decoy_hit_linked_infra": "strong", "decoy_hit_unlinked": "moderate",
                     "scanner_traffic": "weak"},  # P8: context only, never evidence
     "honeytoken_use": {"honeytoken_presented": "strong", "canary_alert_unplaced": "weak"},
+    # P9 honey-token logins typed into this page: where the browser saw the login go, and whether it came back
+    "honeytoken_login": {"credentials_sent_observed": "strong", "honeytoken_login_used": "strong"},
 }
 _RANK = {"weak": 0, "moderate": 1, "strong": 2}
 MAX_IDS = 20   # event ids listed per signal; the evidence file carries every event
@@ -215,10 +217,57 @@ def load_tokens(c, token_ids: list[str]) -> dict[str, TokenRecord]:
                                           from honeytokens where token_id = any(:t)"""), {"t": sorted(set(token_ids))})}
 
 
+def canary_login_signals(name: str, logins: list[dict], allowed_sites: frozenset[str] = frozenset()
+                         ) -> tuple[list[Signal], dict[str, bytes]]:
+    """P9: honey-token logins typed into THIS page. Seen leaving for another site (not the page's own, not an
+    allowlisted provider such as a mainstream auth backend) -> credentials_sent_observed; used at our trap or a bank's
+    check -> honeytoken_login_used. Both rest on `attribution:<domain>`, so like every deception signal at most one
+    counts toward the two: the other strong signal must come from the page."""
+    from services.ingest.brands import etld1
+    own = etld1(name)
+    injected = [k for k in logins if k.get("status") == "injected"]
+    from services.enrich.platform import platform_resource
+
+    def allowed(host: str) -> bool:  # the host or a parent domain is allowlisted (x.supabase.co -> supabase.co),
+        if platform_resource(host, None):  # unless it is one customer's site on a hosting platform (evil.vercel.app)
+            return False
+        parts = host.split(".")
+        return any(".".join(parts[i:]) in allowed_sites for i in range(len(parts) - 1))
+    hosts = {(o.split("://", 1)[-1]).split("/")[0].split(":")[0].lower() for k in injected for o in k.get("sent_to") or []}
+    foreign = sorted({etld1(h) for h in hosts if h and not allowed(h)} - {own, ""})
+    used = [e for k in injected for e in k.get("events") or []]
+    attr = f"attribution:{name}"
+    sigs: list[Signal] = []
+    if foreign:
+        sigs.append(registered(DetectorSignal(
+            "credentials_sent_observed", "strong", f"a honey-token login typed into the page was sent to "
+            f"{', '.join(foreign[:3])}", tuple([f"endpoint:{s}" for s in foreign[:3]] + [attr]),
+            detector="honeytoken_login")))
+    if used:
+        sigs.append(registered(DetectorSignal(
+            "honeytoken_login_used", "strong", f"the honey-token login typed into this page was used {len(used)} "
+            f"time(s), last via {used[0].get('via')}", (f"canary_login:{name}", attr), detector="honeytoken_login")))
+    arts = {"honeytoken_logins.json": json.dumps(injected, indent=1, default=str, sort_keys=True).encode()} \
+        if sigs else {}
+    return sigs, arts
+
+
+def load_canary_logins(c, domain_id: int) -> list[dict]:
+    from services.api.repos.honeytokens import for_domain
+    try:
+        with c.begin_nested():  # a savepoint: a failure here must not poison the verdict's transaction
+            return for_domain(c, domain_id)
+    except Exception:  # noqa: BLE001 - a database without the P9 tables simply has no honey-token logins
+        return []
+
+
 def signals_for(c, domain_id: int, name: str, ips: list[str], dom_hash: str | None
                 ) -> tuple[list[Signal], dict[str, bytes]]:
+    from services.ingest.triage import _allow
+    login_sigs, login_arts = canary_login_signals(name, load_canary_logins(c, domain_id), _allow())
     events, links = load(c, domain_id, name, ips, dom_hash)
     if not events:
-        return [], {}
+        return login_sigs, login_arts
     tokens = load_tokens(c, [e["token_id"] for e in events if e.get("token_id")])
-    return evaluate(events, links, window_s=SETTINGS.decoy_unlinked_window_s, tokens=tokens)
+    sigs, arts = evaluate(events, links, window_s=SETTINGS.decoy_unlinked_window_s, tokens=tokens)
+    return sigs + login_sigs, {**arts, **login_arts}

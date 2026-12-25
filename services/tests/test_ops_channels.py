@@ -9,9 +9,10 @@ CALL = re.compile(r"\blog\((?:c|s|conn|scope), *\"([a-z_]+)\"")
 
 def allowed() -> set[str]:
     sql = (ROOT / "services/api/schema.sql").read_text(encoding="utf-8")
-    m = re.search(r"channel\s+text not null check \(channel in\s*\(([^)]*)\)", sql)
-    assert m, "ops_log.channel check not found in schema.sql"
-    return set(re.findall(r"'([a-z_]+)'", m.group(1)))
+    # the last definition wins: later migrations drop and re-add ops_log_channel_check with more channels
+    found = re.findall(r"(?:channel\s+text not null check|ops_log_channel_check check) \(channel in\s*\(([^)]*)\)", sql)
+    assert found, "ops_log.channel check not found in schema.sql"
+    return set(re.findall(r"'([a-z_]+)'", found[-1]))
 
 
 def test_every_logged_channel_is_accepted_by_the_table():

@@ -20,9 +20,11 @@ def test_candidates_filter_by_the_brands_of_a_sector(api, db):
     candidate(db, "sbi-verify-kyc.top")
     candidate(db, "amazon-login-verify.top")
     names = lambda q: {c["name"] for c in api.get(f"/candidates?status=candidate{q}").json()["items"]}  # noqa: E731
-    assert names("&sector=ecommerce") == {"amazon-login-verify.top"}
+    # owner decision 2026-12-25: an organisation sees only its own brands. org1 is a bank: banking, never e-commerce,
+    # even when it asks for another sector by name
     assert names("&sector=banking") == {"sbi-verify-kyc.top"}
-    assert {"amazon-login-verify.top", "sbi-verify-kyc.top"} <= names("")
+    assert names("&sector=ecommerce") == set()
+    assert "sbi-verify-kyc.top" in names("") and "amazon-login-verify.top" not in names("")
     assert api.get("/candidates?sector=cinema").status_code == 422
 
 

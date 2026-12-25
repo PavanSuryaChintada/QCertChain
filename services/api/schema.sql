@@ -301,6 +301,10 @@ create table if not exists abuse_reports (
 -- Human-recorded filing workflow (R3 status tracking). NOT a transmission: `sent` stays false forever; this only
 -- records what an analyst did with the generated packet off-platform. See CLAUDE.md §2.1.
 alter table abuse_reports add column if not exists filing_status text not null default 'ready';
+-- The SIMULATED abuse desk (2026-12-25): a dummy SDK hands back a ticket and the tracker shows its progress. Nothing
+-- leaves the system; `sent` above stays false. See services/complaints/desk.py.
+alter table abuse_reports add column if not exists desk_ticket text;
+alter table abuse_reports add column if not exists desk_filed_at timestamptz;
 
 -- ===============================================================
 -- LEDGER MIRROR  ·  local index of on-chain state
@@ -555,12 +559,19 @@ create table if not exists campaign_snapshots (
 
 alter table campaign_snapshots add column if not exists benchmarks jsonb not null default '{}'::jsonb;
 
+-- Scheduled re-checks (2026-12-25): is the site still up? Recorded BESIDE the verdict, never instead of it, so a
+-- confirmed site that later disappears stays confirmed, with the time it went offline.
+alter table domain_verdicts add column if not exists site_checked_at timestamptz;
+alter table domain_verdicts add column if not exists site_up boolean;
+alter table domain_verdicts add column if not exists site_down_since timestamptz;
+
 -- What an org sees of a domain: shared or its own private rows, with ITS verdict (or 'candidate').
 create or replace view org_domains with (security_invoker = true) as
 select d.id, d.name, d.etld1, d.cert_id, d.first_seen, d.last_seen, d.source, d.ct_seen_at, d.candidate_at,
        d.received_at, d.triage_score, d.triage_reasons, d.brand_matched, d.origin_org_id,
        coalesce(v.status, 'candidate') as status, v.confirm_reasons, v.confirmed_at, v.confidence, v.verdict_at,
-       v.campaign_id, v.campaign_joined_at, coalesce(v.weight, 1.0) as weight
+       v.campaign_id, v.campaign_joined_at, coalesce(v.weight, 1.0) as weight,
+       v.site_checked_at, v.site_up, v.site_down_since
 from domains d
 left join domain_verdicts v on v.domain_id = d.id and v.org_id = current_org()
 where d.origin_org_id is null or d.origin_org_id = current_org();

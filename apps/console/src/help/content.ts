@@ -169,6 +169,17 @@ const HELP_ENTRIES = {
     data: "Each page's baseline (structure hash and where its forms post) and the alerts, in the database.",
     notClaimed: "An alert is not a verdict and never marks the domain. It names one page, never the whole domain.",
   },
+  "/complaints": {
+    title: "Complaints",
+    what: "Every abuse report you filed, and where it is. Filing hands the generated report to a simulated abuse desk inside QCertChain so the tracking can be shown end to end.",
+    read: [
+      { label: "Ticket", text: "The desk's reference, starting SIM- because the desk is a simulation." },
+      { label: "Steps", text: "Received, acknowledged, under review: on the desk's clock. Steps not reached yet stay grey." },
+      { label: "Last step", text: "Site offline, or awaiting host action. This comes from our own scheduled re-check of the site, not from the desk." },
+    ],
+    data: "The ticket and filing time on the report, in the database; the site's state from the re-check worker.",
+    notClaimed: "Nothing is sent: no email, no form, no registrar or host is contacted. A real filing is done by a person.",
+  },
   "/technical": {
     title: "Technical approach",
     terms: ["ct", "triage", "strongSignal", "merkleRoot", "iocRoot", "kitHash"],

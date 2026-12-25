@@ -152,3 +152,54 @@ async def test_the_guard_blocks_a_private_address_before_anything_loads():
     from services.honeytoken.inject import inject_login
     inj = await inject_login("http://127.0.0.1:9/", "u", "p", expected_kit=None, user_agent="UA")
     assert inj.status == "failed" and "non-public" in (inj.error or "")
+
+
+# ---- drill domains and the honey-token login signals ---------------------------------------------------------------
+def test_a_candidate_may_be_fed_only_on_an_owners_drill_domain(monkeypatch):
+    from services.api.routes import honeytokens as r
+    monkeypatch.setattr(canary, "SETTINGS", dataclasses.replace(canary.SETTINGS, honeytoken_secret="s"))
+    monkeypatch.setattr(canary, "drill_domains", lambda: frozenset({"adityauniversty.in"}))
+    assert r._refusal(_d(status="candidate", etld1="adityauniversty.in", dom_hash=None), None) is None
+    assert r._refusal(_d(status="candidate"), None)[0] == 409             # not a drill domain
+    assert r._refusal(_d(status="dismissed", etld1="adityauniversty.in"), None)[0] == 409
+    assert r._refusal(_d(status="candidate", etld1="adityauniversty.in", source="seed"), None)[0] == 409
+
+
+def test_the_drill_file_ignores_comments_and_blank_lines(tmp_path, monkeypatch):
+    from services import config
+    f = tmp_path / "drill.txt"
+    f.write_text("# owner drills\n\nAdityaUniversty.in \n", encoding="utf-8")
+    monkeypatch.setattr(config, "ROOT", tmp_path)
+    monkeypatch.setattr(canary, "SETTINGS", dataclasses.replace(canary.SETTINGS, drill_domains_file="drill.txt"))
+    assert canary.drill_domains() == {"adityauniversty.in"}
+
+
+def _login(sent_to=(), events=(), status="injected"):
+    return {"status": status, "sent_to": list(sent_to), "events": list(events)}
+
+
+def test_a_login_seen_leaving_for_another_site_is_strong_but_never_for_the_page_or_an_allowlisted_provider():
+    from services.enrich.deception import canary_login_signals
+    name = "erp.adityauniversty.in"
+    assert canary_login_signals(name, [_login(["https://erp.adityauniversty.in"])])[0] == []   # its own site
+    assert canary_login_signals(name, [_login(["https://x.supabase.co"])], frozenset({"supabase.co"}))[0] == []
+    assert canary_login_signals(name, [_login(["https://drop.evil.top"], status="failed")])[0] == []
+    sigs, arts = canary_login_signals(name, [_login(["https://drop.evil.top:8443"])])
+    assert [(s.name, s.strength, s.delta) for s in sigs] == [("credentials_sent_observed", "strong", "honeytoken_login")]
+    assert "endpoint:evil.top" in sigs[0].artifacts and "honeytoken_logins.json" in arts
+
+
+def test_honey_token_signals_alone_never_confirm_a_page():
+    """Both rest on attribution:<domain>, so at most one counts: the second strong signal must come from the page."""
+    from services.enrich.confirm import independent_strong
+    from services.enrich.deception import canary_login_signals
+    sigs, _ = canary_login_signals("erp.adityauniversty.in", [_login(["https://drop.evil.top"], [{"via": "trap"}])])
+    assert {s.name for s in sigs} == {"credentials_sent_observed", "honeytoken_login_used"}
+    assert independent_strong(sigs) == 1
+
+
+def test_a_drop_on_a_hosting_platform_counts_even_though_the_platform_is_allowlisted():
+    from services.enrich.deception import canary_login_signals
+    sigs, _ = canary_login_signals("erp.adityauniversty.in", [_login(["https://drop-kit.vercel.app"])],
+                                   frozenset({"vercel.app", "supabase.co"}))
+    assert [s.name for s in sigs] == ["credentials_sent_observed"]

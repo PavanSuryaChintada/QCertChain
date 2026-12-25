@@ -20,7 +20,7 @@ const DICT: Record<Lang, Record<string, string>> = {
   en: {
     "nav.dashboard": "Dashboard",
     "nav.overview": "Architecture", "nav.queue": "Live queue", "nav.campaigns": "Campaigns", "nav.evidence": "Evidence",
-    "nav.email": "Email analyzer", "nav.ledger": "Ledger", "nav.metrics": "Metrics", "nav.ops": "Ops log", "nav.monitor": "Site monitor",
+    "nav.email": "Email analyzer", "nav.ledger": "Ledger", "nav.metrics": "Metrics", "nav.ops": "Ops log", "nav.monitor": "Site monitor", "nav.complaints": "Complaints", "nav.groupWork": "Work", "nav.groupAbout": "About the system",
     "nav.technical": "Technical approach", "nav.scalability": "Scalability", "nav.tour": "How it works", "nav.health": "System health",
     "lang.label": "Language",
     "queue.title": "Live queue",
@@ -45,7 +45,7 @@ const DICT: Record<Lang, Record<string, string>> = {
   te: {
     "nav.dashboard": "డాష్‌బోర్డ్",
     "nav.overview": "నిర్మాణం", "nav.queue": "ప్రత్యక్ష క్యూ", "nav.campaigns": "ప్రచారాలు", "nav.evidence": "సాక్ష్యం",
-    "nav.email": "ఇమెయిల్ విశ్లేషణ", "nav.ledger": "లెడ్జర్", "nav.metrics": "కొలమానాలు", "nav.ops": "కార్యకలాపాల లాగ్", "nav.monitor": "సైట్ పర్యవేక్షణ",
+    "nav.email": "ఇమెయిల్ విశ్లేషణ", "nav.ledger": "లెడ్జర్", "nav.metrics": "కొలమానాలు", "nav.ops": "కార్యకలాపాల లాగ్", "nav.monitor": "సైట్ పర్యవేక్షణ", "nav.complaints": "ఫిర్యాదులు", "nav.groupWork": "పని", "nav.groupAbout": "వ్యవస్థ గురించి",
     "nav.technical": "సాంకేతిక విధానం", "nav.scalability": "స్కేలబిలిటీ", "nav.tour": "ఇది ఎలా పనిచేస్తుంది", "nav.health": "సిస్టమ్ స్థితి",
     "lang.label": "భాష",
     "queue.title": "ప్రత్యక్ష క్యూ",
@@ -70,7 +70,7 @@ const DICT: Record<Lang, Record<string, string>> = {
   hi: {
     "nav.dashboard": "डैशबोर्ड",
     "nav.overview": "संरचना", "nav.queue": "लाइव क्यू", "nav.campaigns": "अभियान", "nav.evidence": "साक्ष्य",
-    "nav.email": "ईमेल विश्लेषक", "nav.ledger": "बहीखाता", "nav.metrics": "मेट्रिक्स", "nav.ops": "ऑप्स लॉग", "nav.monitor": "साइट निगरानी",
+    "nav.email": "ईमेल विश्लेषक", "nav.ledger": "बहीखाता", "nav.metrics": "मेट्रिक्स", "nav.ops": "ऑप्स लॉग", "nav.monitor": "साइट निगरानी", "nav.complaints": "शिकायतें", "nav.groupWork": "काम", "nav.groupAbout": "सिस्टम के बारे में",
     "nav.technical": "तकनीकी दृष्टिकोण", "nav.scalability": "स्केलेबिलिटी", "nav.tour": "यह कैसे काम करता है", "nav.health": "सिस्टम स्थिति",
     "lang.label": "भाषा",
     "queue.title": "लाइव क्यू",

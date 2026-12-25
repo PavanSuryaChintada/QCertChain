@@ -13,8 +13,10 @@ def test_unauthenticated_rejected_everywhere_except_health(api):
     assert api.get("/health", headers=bare).status_code == 200
     # Keyless by design (spec 2026-10-09 §4): the super admin password login and the public organisation list,
     # and the home page's live certificate panel (masked candidates; test_public_feed.py),
-    # which shows read-only keys only (test_superadmin.py); the canary webhook (shared secret; test_canary.py).
-    public = {"/health", "/auth/superadmin/login", "/orgs/public", "/certs/public", "/hooks/canary"}
+    # which shows read-only keys only (test_superadmin.py); the canary webhook (shared secret; test_canary.py);
+    # the honey-token trap, which always answers 401 itself (test_honeytokens_p9.py).
+    public = {"/health", "/auth/superadmin/login", "/orgs/public", "/certs/public", "/hooks/canary",
+              "/trap/{brand}/login", "/lookup"}
     checked = 0
     for route in app.routes:
         methods = getattr(route, "methods", None) or set()
@@ -69,9 +71,10 @@ def test_demo_key_gets_403_on_every_write_verb_of_every_route(api):
         if isinstance(rt, APIRoute):
             allowed.setdefault(rt.path, set()).update(rt.methods)
     for route in app.routes:
-        # the keyless routes do not read the key at all (test_superadmin.py, test_canary.py cover them)
+        # the keyless routes do not read the key at all (test_superadmin.py, test_canary.py, test_honeytokens_p9_db.py)
         if not isinstance(route, APIRoute) or route.path in ("/health", "/auth/superadmin/login", "/orgs/public",
-                                                             "/certs/public", "/hooks/canary"):
+                                                             "/certs/public", "/hooks/canary", "/trap/{brand}/login",
+                                                             "/lookup"):
             continue
         path = route.path.replace("{", "").replace("}", "")
         for verb in ("POST", "PUT", "PATCH", "DELETE"):

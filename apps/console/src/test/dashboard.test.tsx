@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import { DashboardPage } from "../views/Dashboard";
 import { json, renderWith } from "./fixtures";
 
@@ -16,11 +16,16 @@ const CONFIRMED = {
   limit: 8, next_cursor: null,
 };
 
+const COUNTS = { all: 5260, candidate: 5212, confirmed: 42, dismissed: 6, unreachable: 0, candidates_last_hour: 9,
+                 confirmed_last_hour: 3, site_down: 2, rechecked_today: 40, drill: 0, brands: ["SBI"] };
+
 beforeEach(() => {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (u) => {
     const url = String(u);
     if (url.includes("/status")) return json(STATUS);
+    if (url.includes("/candidates/counts")) return json(COUNTS);
     if (url.includes("/candidates")) return json(CONFIRMED);
+    if (url.includes("/complaints")) return json([]);
     return json({}, 404);
   });
 });
@@ -28,12 +33,15 @@ afterEach(() => vi.restoreAllMocks());
 
 it("shows the live KPIs, the most recent confirmed domain, and pipeline health", async () => {
   renderWith(<DashboardPage />);
-  // KPI tiles, from the shared status poll
+  // KPI tiles: verdict counts within the organisation's own brands, the stream rate from the status poll
   expect(await screen.findByText("5,212")).toBeInTheDocument(); // candidates
   expect(screen.getByText("42")).toBeInTheDocument();           // confirmed
   expect(screen.getByText("310")).toBeInTheDocument();          // certs/sec
+  expect(screen.getByText(/Watching SBI/)).toBeInTheDocument();  // scoped to the org's brand
+  expect(screen.queryByText("Drill sites")).not.toBeInTheDocument();
   // recent confirmed list, from the candidates request
-  expect(await screen.findByRole("link", { name: "sbi-verify.xyz" })).toHaveAttribute("href", "/?domain=101");
+  await waitFor(() => expect(screen.getAllByRole("link", { name: /sbi-verify\.xyz/ }).map((l) => l.getAttribute("href")))
+    .toContain("/?domain=101"));
   // pipeline health reuses the component list
   const health = screen.getByRole("table", { name: "Pipeline health" });
   expect(health).toHaveTextContent("Triage");

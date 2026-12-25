@@ -28,17 +28,19 @@ WRONG = {"detail": "Wrong username or password."}
 
 
 def _refusal(d, last) -> tuple[int, str] | None:
+    drill = d.etld1 in canary.drill_domains()
     if SETTINGS.honeytoken_injection != "on":
         return 503, "Honey-token injection is switched off by the administrator (HONEYTOKEN_INJECTION)."
     if canary.secret() is None:
         return 503, "No honey-token key is configured (HONEYTOKEN_SECRET or COLLECTOR_PRIVATE_KEY)."
-    if d.status != "confirmed":
-        return 409, f"Only a confirmed phishing page can be fed a honey token; this domain is {d.status}."
+    if d.status not in (("confirmed", "candidate") if drill else ("confirmed",)):
+        return 409, (f"Only a confirmed phishing page (or a candidate on an owner's drill domain) can be fed a honey "
+                     f"token; this domain is {d.status}.")
     if d.source == "seed":
         return 409, "This is a synthetic demo domain: there is no live page to type into."
     if d.etld1 in _allow() or d.etld1 in _brands().by_etld1:
         return 409, "This domain is allowlisted or belongs to a protected company: never typed into."
-    if not d.dom_hash:
+    if not d.dom_hash and not drill:
         return 409, "There is no kit fingerprint from the confirmation; re-check the page first."
     if last is not None:
         return 429, f"A honey token was already fed to this domain at {last.isoformat()}; one per 24 hours."
@@ -46,7 +48,7 @@ def _refusal(d, last) -> tuple[int, str] | None:
 
 
 @router.post("/domains/{domain_id}/honeytoken", response_model=CanaryLoginOut)
-async def feed(domain_id: int, body: HoneytokenFeed, s: Scope = Depends(get_scope)):
+async def feed(domain_id: int, body: HoneytokenFeed, s: Scope = Depends(get_scope), r=Depends(get_redis)):
     from services.honeytoken.inject import inject_login
     d = await run_in_threadpool(repo.target, s, domain_id)
     if d is None:
@@ -55,10 +57,11 @@ async def feed(domain_id: int, body: HoneytokenFeed, s: Scope = Depends(get_scop
         raise HTTPException(*why)
     key = canary.secret()
     user, pw = canary.mint_login()
+    drill = d.etld1 in canary.drill_domains()
     cid = await run_in_threadpool(repo.insert, s, domain_id, canary.digest(key, user, username=True),
-                                  canary.digest(key, pw), d.dom_hash, f"{s.kind}:{s.org_slug}")
-    try:
-        inj = await inject_login(f"https://{d.name}/", user, pw, expected_kit=d.dom_hash,
+                                  canary.digest(key, pw), d.dom_hash, f"{s.kind}:{s.org_slug}" + (":drill" if drill else ""))
+    try:  # a drill page is the owner's own and may have been redeployed since: no kit-unchanged check there
+        inj = await inject_login(f"https://{d.name}/", user, pw, expected_kit=None if drill else d.dom_hash,
                                  user_agent=SETTINGS.variant_user_agent)
         status, sent, err = inj.status, inj.sent_to, inj.error
     except Exception as e:  # noqa: BLE001 - recorded on the row, shown to the analyst
@@ -66,6 +69,8 @@ async def feed(domain_id: int, body: HoneytokenFeed, s: Scope = Depends(get_scop
     del user, pw  # the plaintext never outlives this request
     await run_in_threadpool(repo.finish, s, cid, status, sent, err)
     await run_in_threadpool(repo_audit.record, s, "honeytoken_inject", str(domain_id), {"status": status, "sent_to": sent})
+    if status == "injected":  # re-check with what the browser saw: it joins the SAME two-strong-signal gate
+        await r.lpush("enrich:queue:hi", f"force:{s.org_id}:{domain_id}")
     return next(r for r in await run_in_threadpool(repo.for_domain, s, domain_id) if r["id"] == cid)
 
 

@@ -73,6 +73,8 @@ class Scope:
     org_id: int
     org_slug: str
     kind: auth.KeyKind
+    brands: list[str] | None = None   # the brands this org watches; None = every brand (platform.scope_brands)
+    brands_known: bool = False
 
 
 def get_scope(p: auth.Principal = Depends(get_principal), c: sa.Connection = Depends(get_conn)) -> Iterator[Scope]:
@@ -80,7 +82,9 @@ def get_scope(p: auth.Principal = Depends(get_principal), c: sa.Connection = Dep
         # The admin key holds no org: it is the wrong role for org data. 403 (R4 §1).
         raise HTTPException(403, "Forbidden: a platform key reads no organisation data.")
     bind_org(c, p.org_id)  # reverts with the request's transaction (get_conn); nothing to undo here
-    yield Scope(c, p.org_id, p.org_slug or "", p.kind)
+    from services.api.platform import scope_brands
+    brands = scope_brands(p.org_name or "", p.org_category or "other", p.org_brand) if p.org_name is not None else None
+    yield Scope(c, p.org_id, p.org_slug or "", p.kind, brands, p.org_name is not None)
 
 
 def require_admin(p: auth.Principal = Depends(get_principal)) -> auth.Principal:

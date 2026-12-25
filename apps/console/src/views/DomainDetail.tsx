@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { api, toApiError, type CanaryLogin, type DomainDetail as D, type Signal } from "../lib/api";
+import { api, toApiError, type CanaryLogin, type Complaint, type DomainDetail as D, type Signal } from "../lib/api";
 import { fmtDateTime, sentence } from "../lib/format";
 import { domainSeverity, useStatus } from "../lib/status";
 import { useT } from "../lib/i18n";
@@ -19,6 +19,16 @@ const SIGNAL_TEXT: Record<string, string> = {
   live_relay: "Live relay of the real brand page (reverse proxy)",
   cloaking: "Page changes with the visitor (cloaking)",
   scanner_traffic: "Decoy hits from known scanners (excluded)",
+  clones_brand_page: "Copies the brand's real page",
+  credentials_sent_observed: "Honey-token login seen leaving for another site",
+  honeytoken_login_used: "Honey-token login was used",
+  favicon_brand_match: "Uses the brand's own site icon",
+  kit_dom_hash_match: "Same page build as a known phishing kit",
+  title_impersonates_brand: "Page title names the brand",
+  password_field_present: "Asks for a password",
+  obfuscated_js: "Hides its script code",
+  recently_registered: "Domain registered recently",
+  issuer_is_free_ca: "Free, automatic certificate",
 };
 export const signalText = (n: string) => SIGNAL_TEXT[n] ?? sentence(n);
 
@@ -147,7 +157,9 @@ function HoneyTokens({ d }: { d: D }) {
     },
     onError: (err) => { setAsking(false); toast(errorCopy(toApiError(err), "the honey token")); },
   });
-  const why = d.status !== "confirmed" ? "Only a confirmed phishing page can be fed a honey token."
+  const drill = !!d.honeytoken_drill;
+  const why = !(d.status === "confirmed" || (drill && d.status === "candidate"))
+    ? "Only a confirmed phishing page (or a candidate on an owner's drill domain) can be fed a honey token."
     : d.source === "seed" ? "This is a synthetic demo domain: there is no live page to type into."
     : readOnly ? "The demo key is read-only." : null;
   const rows = list.data ?? [];
@@ -157,6 +169,7 @@ function HoneyTokens({ d }: { d: D }) {
       <p className="t-meta" style={{ marginBottom: 8 }}>
         A unique fake login, typed once into this page. When the attacker tries it at our trap (or the bank asks us
         about it), we learn the kit is live and which server harvests it. Only a keyed hash of the login is kept.
+        {drill && " This is one of the owner's drill domains, so a candidate may be fed one."}
       </p>
       {why ? <p className="t-meta">{why}</p> : asking ? (
         <div className="panel" style={{ padding: 12, display: "grid", gap: 8 }} role="group" aria-label="Confirm the honey token">
@@ -203,6 +216,79 @@ function HoneyTokens({ d }: { d: D }) {
   );
 }
 
+/** The verdict in one sentence, for someone who has never seen the product. */
+function verdictLine(d: D): string {
+  const strong = d.confirmation?.strong_count ?? 0;
+  if (d.status === "confirmed") return "Confirmed phishing: two independent strong proofs were found on the page.";
+  if (d.status === "dismissed") return "Checked: no phishing found on the page.";
+  if (d.status === "unreachable") return "Could not check yet: the page did not load. It is tried again on a schedule.";
+  if (!d.confirmation) return "Suspicious by name only. The page has not been checked yet.";
+  return strong === 1 ? "Suspicious: one strong proof found, a second independent one is needed. Not verified yet."
+    : "Suspicious by name. No strong proof on the page yet. Not verified.";
+}
+
+function siteLine(d: D): string {
+  if (d.site_up == null) return "Not re-checked yet. Confirmed sites are re-checked every 6 hours, the others every 24 hours.";
+  if (d.site_up) return `Online at the last re-check, ${fmtDateTime(d.site_checked_at)}.`;
+  return `Offline since ${fmtDateTime(d.site_down_since ?? d.site_checked_at)} (last re-check ${fmtDateTime(d.site_checked_at)}). The verdict and its evidence are kept.`;
+}
+
+/** File the generated report with the SIMULATED desk, or show where its ticket is. Confirmed domains only. */
+function ComplaintAction({ d }: { d: D }) {
+  const toast = useToast();
+  const qc = useQueryClient();
+  const list = useQuery({ queryKey: ["complaints"], queryFn: ({ signal }) => api.complaints(signal), staleTime: 10000 });
+  const mine = list.data?.find((c: Complaint) => c.bundle_id === d.evidence_bundle_id);
+  const file = useMutation({
+    mutationFn: () => api.fileComplaint(d.evidence_bundle_id!),
+    onSuccess: (c) => { toast(`Complaint ${c.ticket_id} filed with the simulated desk. Nothing was sent outside.`); qc.invalidateQueries({ queryKey: ["complaints"] }); },
+    onError: (err) => toast(errorCopy(toApiError(err), "the complaint")),
+  });
+  if (d.status !== "confirmed" || !d.evidence_bundle_id) return null;
+  return mine ? (
+    <p className="t-meta">Complaint <Link to="/complaints" className="link mono">{mine.ticket_id}</Link>: {mine.label} <span className="ink-3">(simulated desk)</span></p>
+  ) : (
+    <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+      <Button size="sm" variant="primary" onClick={() => file.mutate()} disabled={file.isPending}>File complaint</Button>
+      <span className="t-meta">Hands the generated report to a simulated abuse desk so you can track it. Nothing is sent outside.</span>
+    </div>
+  );
+}
+
+export function ProofCard({ d }: { d: D }) {
+  const c = d.confirmation;
+  const strong = c?.signals.filter((s) => s.strength === "strong") ?? [];
+  const support = c?.signals.filter((s) => s.strength === "moderate") ?? [];
+  const n = Math.min(c?.strong_count ?? 0, 2);
+  return (
+    <section className="proof" aria-label="Proof summary" data-testid="proof" data-status={d.status}>
+      <div className="proof-head">
+        <p style={{ fontWeight: 600, maxWidth: 560 }}>{verdictLine(d)}</p>
+        <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
+          <span className="proof-meter" aria-hidden="true"><span className={n >= 1 ? "on" : ""} /><span className={n >= 2 ? "on" : ""} /></span>
+          <span className="t-meta mono">{c?.strong_count ?? 0} of 2 strong</span>
+        </span>
+      </div>
+      {d.honeytoken_drill && (
+        <p style={{ padding: "8px 16px 0" }}><span className="tag tag-drill">Drill site · owner verified</span>{" "}
+          <span className="t-meta">You built this look-alike for testing. The crawler's own verdict above is shown unchanged.</span></p>
+      )}
+      <ul className="proof-list">
+        {strong.map((s, i) => (
+          <li key={i}><span className="t-label">Strong</span>
+            <span>{signalText(s.name)}<span className="mono t-meta" style={{ display: "block", overflowWrap: "anywhere" }}>{s.detail}</span></span></li>
+        ))}
+        {support.length > 0 && (
+          <li><span className="t-label">Supporting</span><span>{support.map((s) => signalText(s.name)).join(" · ")}</span></li>
+        )}
+        {!c && <li><span className="t-label">Name</span><span>Flagged because the name looks like a brand. A name alone never confirms.</span></li>}
+        <li><span className="t-label">Site</span><span>{siteLine(d)}</span></li>
+      </ul>
+      <div style={{ padding: "0 16px 12px" }}><ComplaintAction d={d} /></div>
+    </section>
+  );
+}
+
 export function DomainBody({ d }: { d: D }) {
   const toast = useToast();
   const { t } = useT();
@@ -238,6 +324,7 @@ export function DomainBody({ d }: { d: D }) {
           {d.evidence_bundle_id && <Link className="btn btn-sm" to={`/evidence/${encodeURIComponent(d.evidence_bundle_id)}`}>Takedown report</Link>}
         </div>
       </div>
+      <ProofCard d={d} />
       {c?.screenshot_url && (
         <figure style={{ margin: 0 }}>
           <h3 className="t-section">Screenshot</h3>

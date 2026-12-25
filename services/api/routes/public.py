@@ -7,10 +7,13 @@ from __future__ import annotations
 import json
 import time
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query, Request
+from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
 
 from services.api.deps import get_conn, get_redis
 from services.api.repos.campaigns import active_public as active_campaigns
+from services.api.repos.domains import public_lookup
 from services.api.routes.stream import read_state
 from services.api.workers.triage_worker import RECENT, RECENT_CANDIDATES, RECENT_CANDIDATES_N, RECENT_N, TOTALS
 
@@ -51,3 +54,42 @@ async def certs_public(r=Depends(get_redis), c=Depends(get_conn)) -> dict:
     if _camp_cache is None or now - _camp_cache[0] >= CAMPAIGN_CACHE_S:
         _camp_cache = (now, active_campaigns(c))
     return {**_cache[1], "campaigns": _camp_cache[1]}
+
+
+LOOKUP_PER_MIN = 30
+
+
+def normalise(raw: str) -> str | None:
+    """What a visitor pastes (a URL, an address with a path, Unicode look-alikes) as the stored name: punycode."""
+    host = raw.strip().lower().split("://", 1)[-1].split("/", 1)[0].split("?", 1)[0].split("@")[-1].split(":")[0]
+    host = host.rstrip(".")
+    try:
+        host = ".".join(p.encode("idna").decode() for p in host.split("."))
+    except UnicodeError:
+        return None
+    return host if "." in host and len(host) <= 253 else None
+
+
+@router.get("/lookup")
+async def lookup(request: Request, domain: str = Query(..., max_length=300), r=Depends(get_redis), c=Depends(get_conn)):
+    """Is this domain in our records? Keyless, 30 a minute per address. A name match is shown as 'flagged by name,
+    not verified' (CLAUDE.md §2.2); only a page-confirmed domain is called phishing."""
+    from services.api.routes.honeytokens import _client_ip
+    ip = _client_ip(request) or "unknown"
+    key = f"ratelimit:lookup:{ip}:{int(time.time() // 60)}"
+    n = await r.incr(key)
+    if n == 1:
+        await r.expire(key, 70)
+    if n > LOOKUP_PER_MIN:
+        return JSONResponse({"detail": "Too many lookups; try again in a minute."}, status_code=429)
+    name = normalise(domain)
+    if name is None:
+        return JSONResponse({"detail": "That does not look like a domain name."}, status_code=422)
+    hit = await run_in_threadpool(public_lookup, c, name)
+    if hit is None:  # the other spelling: with or without www.
+        hit = await run_in_threadpool(public_lookup, c, name[4:] if name.startswith("www.") else "www." + name)
+    if hit is None:
+        return {"domain": name, "seen": False}
+    return {"domain": name, "seen": True, "status": hit["status"], "first_seen": hit["first_seen"].isoformat(),
+            "brand": hit["brand"], "confirmed_at": hit["confirmed_at"].isoformat() if hit["confirmed_at"] else None}
+

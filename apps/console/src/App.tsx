@@ -13,6 +13,7 @@ import { MetricsPage } from "./views/Metrics";
 import { HealthPage } from "./views/Health";
 import { OpsLogPage } from "./views/OpsLog";
 import { SiteMonitorPage } from "./views/SiteMonitor";
+import { ComplaintsPage } from "./views/Complaints";
 import { TechnicalPage } from "./views/Technical";
 import { ScalabilityPage } from "./views/Scalability";
 import { TourOverlay } from "./tour/TourOverlay";
@@ -53,6 +54,7 @@ export default function App() {
             <Route path="/metrics" element={<MetricsPage />} />
             <Route path="/health" element={<HealthPage />} />
             <Route path="/monitor" element={<SiteMonitorPage />} />
+            <Route path="/complaints" element={<ComplaintsPage />} />
             <Route path="/ops" element={<OpsLogPage />} />
             <Route path="*" element={<NotFound />} />
           </Routes>

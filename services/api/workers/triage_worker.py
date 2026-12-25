@@ -121,7 +121,7 @@ async def process_batch(raw_certs: list[str], *, redis, conn: sa.Connection) -> 
                     b.new_ids.append(domain_id)
                     (b.hi if t.brand and t.score >= HI_SCORE else b.queue).append(queue_item(conn, domain_id, t.brand))
             b.add_feed({"ts": rec.seen_at.isoformat(), "name": name, "etld1": t.etld1, "score": t.score,
-                        "is_candidate": t.is_candidate, "domain_id": domain_id, "issuer": rec.issuer,
+                        "is_candidate": t.is_candidate, "domain_id": domain_id, "issuer": rec.issuer, "brand": t.brand,
                         "source": FEED_SOURCE.get(rec.source, rec.source)})
     if b.protected:  # P4: human review only; these names are the company's own and never become candidates
         alerts = [{"brand": _brands().by_etld1.get(e), "url": f"https://{n}/", "kind": "new_cert_name",

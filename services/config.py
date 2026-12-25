@@ -80,6 +80,8 @@ class Settings:
     # admin kill switch (anything but "on" refuses every injection)
     honeytoken_secret: str = ""
     honeytoken_injection: str = "on"
+    drill_domains_file: str = "data/drill_domains.txt"
+    clone_signal_strength: str = "strong"  # page copies the brand's real page (>= 80 % of its text); "off" disables  # owner-run lookalikes (D10): candidates may be fed
 
 
 def _parse_env_file(path: Path) -> dict[str, str]:

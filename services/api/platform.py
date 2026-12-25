@@ -23,6 +23,25 @@ def brand_sectors() -> dict[str, str]:
     return {b.name: b.sector for b in load_brands(SETTINGS.brands_file).brands}
 
 
+def scope_brands(name: str, category: str, demo_brand: str | None) -> list[str] | None:
+    """The brands an organisation watches: the one it names, else the brand that carries its own name (org
+    'amazon' -> 'Amazon India'), else its sector's brands; None (every brand) for a sector-less 'other' org."""
+    if demo_brand:
+        return [demo_brand]
+    word = name.strip().lower()
+    if own := [b for b in brand_sectors() if b.lower() == word or b.lower().split()[0] == word]:
+        return own
+    return [b for b, sec in brand_sectors().items() if sec == category] or None if category != "other" else None
+
+
+def org_brands(s) -> list[str] | None:
+    """scope_brands for the signed-in organisation (s: deps.Scope); worked out with the key lookup (cached)."""
+    if getattr(s, "brands_known", False):
+        return s.brands
+    o = repo.org(s.conn, s.org_slug)
+    return scope_brands(o.name, o.category, o.demo_brand) if o else None
+
+
 def default_brand(category: str) -> str | None:
     """The first brand of the sector in the brand list (an organisation in 'other' must name one)."""
     return next((name for name, sector in brand_sectors().items() if sector == category), None)

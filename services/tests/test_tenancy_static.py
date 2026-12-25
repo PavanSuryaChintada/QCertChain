@@ -56,9 +56,10 @@ def test_only_admin_routes_touch_the_privileged_connection():
         # keyless by design (spec 2026-10-09 §4): the throttled password login, the read-only-key sign-in list and
         # the home page's live certificate panel (Redis only, no connection); the canary webhook (shared secret,
         # writes only through repos.decoy under the decoy org's row-level security); the honey-token trap (P9: a bank
-        # login stand-in, rate-limited, binds the canary's org before writing, stores nothing for other logins)
+        # login stand-in, rate-limited, binds the canary's org before writing, stores nothing for other logins); the
+        # home page's domain check (rate-limited, shared rows only, through repos.domains.public_lookup)
         if not isinstance(r, APIRoute) or r.path in ("/health", "/auth/superadmin/login", "/orgs/public", "/certs/public",
-                                                     "/hooks/canary", "/trap/{brand}/login"):
+                                                     "/hooks/canary", "/trap/{brand}/login", "/lookup"):
             continue
         direct = [d.call for d in r.dependant.dependencies]
         calls = set(flat(r.dependant))

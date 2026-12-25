@@ -33,6 +33,9 @@ class Principal:
     kind: KeyKind
     org_id: int | None
     org_slug: str | None
+    org_name: str | None = None       # with category and brand: what the org watches (platform.scope_brands)
+    org_category: str | None = None
+    org_brand: str | None = None
 
 
 def hash_key(token: str) -> str:
@@ -85,14 +88,14 @@ def lookup(c: sa.Connection, token: str | None) -> Principal | None:
     if hit and now - hit[0] < CACHE_TTL_S:
         return hit[1]
     # refused: revoked keys, expired sessions, keys of a deactivated organisation
-    r = c.execute(sa.text("""select k.id, k.kind, k.org_id, o.slug from api_keys k
+    r = c.execute(sa.text("""select k.id, k.kind, k.org_id, o.slug, o.name, o.category, o.demo_brand from api_keys k
                              left join organisations o on o.id = k.org_id
                              where k.key_hash = :h and k.revoked_at is null
                                and (k.expires_at is null or k.expires_at > now())
                                and (o.id is null or o.active)"""), {"h": h}).first()
     if r is None:
         return None  # negatives are not cached: a key created a moment ago must work at once
-    p = Principal(r.id, r.kind, r.org_id, r.slug)
+    p = Principal(r.id, r.kind, r.org_id, r.slug, r.name, r.category, r.demo_brand)
     with _lock:
         if len(_cache) > 10_000:
             _cache.clear()
