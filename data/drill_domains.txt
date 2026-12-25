@@ -2,3 +2,4 @@
 # Only for these may a person feed a honey-token login to a CANDIDATE page; anywhere else the page must be confirmed.
 # One registrable domain per line.
 adityauniversty.in
+aitamtekkali.site

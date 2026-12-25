@@ -13,3 +13,4 @@ aws-s3: {route: "abuse@amazonaws.com"}
 azure-app-service: {route: "https://msrc.microsoft.com/report/abuse"}
 azure-blob: {route: "https://msrc.microsoft.com/report/abuse"}
 azure-static: {route: "https://msrc.microsoft.com/report/abuse"}
+supabase: {route: "https://supabase.com/.well-known/security.txt"}

@@ -182,7 +182,9 @@ def test_a_login_seen_leaving_for_another_site_is_strong_but_never_for_the_page_
     from services.enrich.deception import canary_login_signals
     name = "erp.adityauniversty.in"
     assert canary_login_signals(name, [_login(["https://erp.adityauniversty.in"])])[0] == []   # its own site
-    assert canary_login_signals(name, [_login(["https://x.supabase.co"])], frozenset({"supabase.co"}))[0] == []
+    assert canary_login_signals(name, [_login(["https://accounts.google.com"])], frozenset({"google.com"}))[0] == []
+    # owner decision 2026-12-25: one Supabase project is one customer's backend, like evil.vercel.app
+    assert canary_login_signals(name, [_login(["https://x.supabase.co"])], frozenset({"supabase.co"}))[0] != []
     assert canary_login_signals(name, [_login(["https://drop.evil.top"], status="failed")])[0] == []
     sigs, arts = canary_login_signals(name, [_login(["https://drop.evil.top:8443"])])
     assert [(s.name, s.strength, s.delta) for s in sigs] == [("credentials_sent_observed", "strong", "honeytoken_login")]
@@ -203,3 +205,12 @@ def test_a_drop_on_a_hosting_platform_counts_even_though_the_platform_is_allowli
     sigs, _ = canary_login_signals("erp.adityauniversty.in", [_login(["https://drop-kit.vercel.app"])],
                                    frozenset({"vercel.app", "supabase.co"}))
     assert [s.name for s in sigs] == ["credentials_sent_observed"]
+
+
+def test_a_personal_data_form_gets_a_made_up_person_and_its_opener_is_recognised():
+    """Owner decision 2026-12-25: name, email and phone are sensitive too; the canary person reaches no one."""
+    from services.honeytoken.inject import OPENERS, canary_person
+    who = canary_person("abcdefgh0042")
+    assert who["email"] == "abcdefgh0042@example.com" and who["tel"] == "9000000042" and len(who["tel"]) == 10
+    assert all(OPENERS.search(t) for t in ["LOGIN", "IQAC Login", "Register Now", "REGISTER ->", "Click Here"])
+    assert not any(OPENERS.search(t) for t in ["About", "Submit Metric PDF", "Previous"])

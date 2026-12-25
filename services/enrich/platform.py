@@ -16,7 +16,7 @@ SUFFIXES = {
     "web.app": "firebase", "firebaseapp.com": "firebase", "github.io": "github-pages", "herokuapp.com": "heroku",
     "onrender.com": "render", "glitch.me": "glitch", "azurewebsites.net": "azure-app-service",
     "blob.core.windows.net": "azure-blob", "web.core.windows.net": "azure-static", "replit.app": "replit",
-    "weebly.com": "weebly", "000webhostapp.com": "000webhost", "appspot.com": "google-app-engine",
+    "weebly.com": "weebly", "supabase.co": "supabase", "000webhostapp.com": "000webhost", "appspot.com": "google-app-engine",
 }
 # path-style storage: the bucket is the first path segment
 PATH_HOSTS = {"storage.googleapis.com": "gcs", "s3.amazonaws.com": "aws-s3"}
